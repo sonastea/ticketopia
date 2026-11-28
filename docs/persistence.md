@@ -386,8 +386,11 @@ Recovery is a reviewed operator action, not automatic rollback or a blind retry:
 
 ### Rolling-update compatibility
 
-This binary supports **clean schema version 29 only**. Versions 0–28 and 30+ are rejected.
-Partial schemas/missing columns or non-InnoDB tables fail startup. The v28-to-v29
+This binary supports **clean schema version 30 only**. Versions 0–29 and 31+ are rejected.
+Partial schemas/missing columns or non-InnoDB tables fail startup. The v29-to-v30
+upgrade adds `event_interests.stage` (default `interested`) and `stage_at` for
+[Going and Went](event-interest.md#going-and-went). Drain v29 replicas,
+migrate, then start v30; existing runtime grants suffice. The v28-to-v29
 upgrade adds `post_helpful.created_at` (NULL for existing marks, which never
 count toward updates), adds its UTC day `created_day`, replaces the
 `helpful_post` index with `helpful_post_day`, and adds the `helpful_notifications` table

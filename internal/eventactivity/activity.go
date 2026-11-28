@@ -36,6 +36,8 @@ type Community struct {
 
 type CommunityCounts struct {
 	Interested      int `json:"interested" jsonschema:"all interest, including private choices, without identities"`
+	Going           int `json:"going" jsonschema:"interest at the self-reported going stage, private choices included, without identities"`
+	Went            int `json:"went" jsonschema:"interest at the self-reported went stage, private choices included, without identities"`
 	Recommendations int `json:"recommendations" jsonschema:"active public recommendations"`
 	Discussions     int `json:"discussions" jsonschema:"visible root questions and tips; replies are not counted"`
 }
@@ -46,6 +48,7 @@ type CommunityViewer struct {
 	Saved              bool   `json:"saved"`
 	Interested         bool   `json:"interested"`
 	InterestVisibility string `json:"interest_visibility,omitempty" jsonschema:"private or public; present only when interested"`
+	InterestStage      string `json:"interest_stage,omitempty" jsonschema:"interested, going or went; present only when interested"`
 	Recommended        bool   `json:"recommended"`
 }
 

@@ -2280,8 +2280,32 @@ html:has(.filter-sheet:modal) {
   font-weight: 750;
 }
 
+/* Scripts hide the count itself at zero; the line (with any Going/Went
+   totals, which are zero then too) goes with it. */
+.interest-count:has(> [data-interest-count][hidden]) { display: none; }
+
 .interest-privacy {
   font-size: .8125rem;
+}
+
+/* Going / Went: the same choice's later stage, as plain forms in one row. */
+.attendance { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin-block-start: .5rem; }
+.attendance-state { margin: 0; font-size: .875rem; font-weight: 650; }
+.attendance-choices { display: flex; flex-wrap: wrap; gap: .5rem; }
+.attendance-form { margin: 0; }
+.attendance-share { display: inline-flex; align-items: center; min-block-size: 2.75rem; }
+.stage-label {
+  margin-inline-start: .5rem;
+  padding-block: .0625rem;
+  padding-inline: .5rem;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--brand) 10%, transparent);
+  color: var(--brand);
+  font-size: .75rem;
+  font-weight: 650;
+}
+@media (forced-colors: active) {
+  .stage-label { border: 1px solid CanvasText; }
 }
 
 .interest-privacy[open] {

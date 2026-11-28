@@ -443,6 +443,9 @@ func interestButtonText(view InterestView, id, returnURL string) string {
 	if isInterestsURL(returnURL) && view.States[id].Interested {
 		return "Remove interest · " + interestLabel(view.visibility(id))
 	}
+	if l := stageLabel(view.States[id].Stage); l != "" {
+		return l + " · " + interestLabel(view.visibility(id))
+	}
 	return "Interested · " + interestLabel(view.visibility(id))
 }
 func interestVerb(selected bool) string {

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Ticketopia API
-  version: 1.35.0
+  version: 1.36.0
   license:
     name: MIT
     identifier: MIT
@@ -251,7 +251,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/LiveActivityCounts'}
-              example: {as_of: '2026-10-15T18:30:00Z', items: [{event_id: 'ticketmaster:example', recommendation_count: 3, interested_count: 12}]}
+              example: {as_of: '2026-10-15T18:30:00Z', items: [{event_id: 'ticketmaster:example', recommendation_count: 3, interested_count: 12, going_count: 4, went_count: 0}]}
         '400': {$ref: '#/components/responses/AccountBadRequest'}
         '503': {$ref: '#/components/responses/LiveUnavailable'}
   /api/v1/community/activity/stream:
@@ -1472,7 +1472,11 @@ paths:
         changes existing choices. No query parameters or client-supplied owner or metadata.
         Identity, snapshot, and first interest commit atomically. Repeated PUT
         preserves interested_at and needs no provider call for an existing choice.
-        Separate from saves, recommendations, tickets, and attendance.
+        Optional {"stage":"going"|"went"|"interested"} moves the same choice
+        through Going and Went: going until the event's local day is over, went
+        from that day on (400 otherwise). Stage never changes visibility.
+        Separate from saves, recommendations and tickets; Going and Went are
+        self-reported.
         Cookie writes require CSRF and same-origin checks; bearer writes do not.
         All responses are private, no-store.
       security: [{sessionCookie: []}, {bearerToken: []}]
@@ -1486,6 +1490,7 @@ paths:
               additionalProperties: false
               properties:
                 visibility: {type: string, enum: [private, public]}
+                stage: {$ref: '#/components/schemas/InterestStage'}
       responses:
         '201':
           description: Interest created.
@@ -3136,12 +3141,17 @@ components:
         meta: {$ref: '#/components/schemas/Freshness'}
     EventInterest:
       type: object
-      required: [event, interested_at, visibility, meta]
+      required: [event, interested_at, visibility, stage, meta]
       properties:
         event: {$ref: '#/components/schemas/Event'}
         interested_at: {type: string, format: date-time, description: 'Original choice time, preserved by retries and visibility changes.'}
         visibility: {type: string, enum: [private, public]}
+        stage: {$ref: '#/components/schemas/InterestStage'}
         meta: {$ref: '#/components/schemas/Freshness'}
+    InterestStage:
+      type: string
+      enum: [interested, going, went]
+      description: 'The choice''s stage: interested, going (self-reported plan, allowed until the event''s local day is over), or went (self-reported, from the event''s day on). It shares the choice''s visibility and never proves a ticket or attendance.'
     EventInterestList:
       type: object
       required: [items, next_cursor]
@@ -3150,12 +3160,15 @@ components:
         next_cursor: {type: [string, 'null']}
     EventInterestState:
       type: object
-      required: [count, interested]
+      required: [count, going, went, interested]
       additionalProperties: false
       properties:
-        count: {type: integer, minimum: 0}
+        count: {type: integer, minimum: 0, description: 'Every choice at any stage, private ones included.'}
+        going: {type: integer, minimum: 0, description: 'Choices at the going stage, private ones included, anonymously.'}
+        went: {type: integer, minimum: 0, description: 'Choices at the went stage, private ones included, anonymously.'}
         interested: {type: boolean}
         visibility: {type: string, enum: [private, public], description: Present only when this owner is interested.}
+        stage: {$ref: '#/components/schemas/InterestStage'}
     EventCommunity:
       type: object
       additionalProperties: false
@@ -3165,9 +3178,11 @@ components:
         counts:
           type: object
           additionalProperties: false
-          required: [interested, recommendations, discussions]
+          required: [interested, going, went, recommendations, discussions]
           properties:
             interested: {type: integer, minimum: 0, description: 'All interest, including private choices.'}
+            going: {type: integer, minimum: 0, description: 'Interest at the self-reported going stage, private choices included, anonymously.'}
+            went: {type: integer, minimum: 0, description: 'Interest at the self-reported went stage, private choices included, anonymously.'}
             recommendations: {type: integer, minimum: 0, description: Active public endorsements.}
             discussions: {type: integer, minimum: 0, description: Visible root questions and tips; replies are counted per thread.}
         viewer:
@@ -3181,6 +3196,7 @@ components:
                 saved: {type: boolean}
                 interested: {type: boolean}
                 interest_visibility: {type: string, enum: [private, public], description: Present only when interested.}
+                interest_stage: {type: string, enum: [interested, going, went], description: Present only when interested.}
                 recommended: {type: boolean, description: 'Whether the caller has an active recommendation; read it at /api/v1/me/event-recommendations/{event_id}.'}
     ProfileActivity:
       type: object
@@ -3231,10 +3247,11 @@ components:
           type: array
           items:
             type: object
-            required: [profile, interested_at]
+            required: [profile, interested_at, stage]
             properties:
               profile: {$ref: '#/components/schemas/PublicProfile'}
               interested_at: {type: string, format: date-time}
+              stage: {$ref: '#/components/schemas/InterestStage'}
         next_cursor: {type: [string, 'null']}
     OnSaleReminder:
       type: object
@@ -3364,11 +3381,13 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [event_id, recommendation_count, interested_count]
+            required: [event_id, recommendation_count, interested_count, going_count, went_count]
             properties:
               event_id: {$ref: '#/components/schemas/ResourceID'}
               recommendation_count: {type: integer, minimum: 0}
               interested_count: {type: integer, minimum: 0}
+              going_count: {type: integer, minimum: 0, description: 'Interest at the self-reported going stage, private choices included, anonymously.'}
+              went_count: {type: integer, minimum: 0, description: 'Interest at the self-reported went stage, private choices included, anonymously.'}
     RadarList:
       type: object
       required: [items, next_cursor, mode, scope, meta]

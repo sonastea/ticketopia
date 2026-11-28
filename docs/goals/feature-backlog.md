@@ -60,8 +60,12 @@ From [event communities](event-communities.md#small-goals-one-at-a-time).
   question, reasons on cards, live replies, Helpful updates, event-phase prompts
   and venue tips); optional Phase 6 waits for pilot evidence.
 - [ ] Going/Went records with visibility controls, distinct from Interested and
-  never implying verified attendance.
+  never implying verified attendance. Implemented as stages of the Interested
+  choice ([guide](../event-interest.md#going-and-went)); check once a pilot
+  participant uses them.
 - [ ] Post-event Went prompts and structured reflections in the same discussions.
+  The Went prompt and after-show composer link are implemented; structured
+  reflections are not.
 
 ## 3. Discovery explorations
 

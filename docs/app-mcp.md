@@ -53,8 +53,9 @@ tools also need [email reminders](reminders.md) (`REMINDERS_ENABLED=true`):
 | `find_artists` / `find_venues` | Search the provider's artists, or venues optionally within a city and country, for IDs to follow, as `GET /api/v1/artists` and `/venues`, with their error wording plus any retry delay. |
 | `my_follows` | The caller's private artist and venue [follows](follows.md), optionally one `kind`, as `GET /api/v1/me/follows`. |
 | `follow_artist_or_venue` / `unfollow_artist_or_venue` | Follow (falling back to the stored catalog when the provider is unavailable) or unfollow one artist or venue by `kind` and `target_id`. |
-| `my_interested_events` | The caller's [Interested](event-interest.md) choices with their visibility, as `GET /api/v1/me/event-interests`. |
+| `my_interested_events` | The caller's [Interested](event-interest.md) choices with their visibility and stage (`interested`, `going`, `went`), as `GET /api/v1/me/event-interests`. |
 | `mark_interested` / `unmark_interested` | Mark or remove Interested. `mark_interested` never publishes: a new choice is private (counted only in the anonymous total) whatever the account's default, and an existing choice keeps its visibility. |
+| `set_attendance` | Move the caller's Interested choice to `going` (until the event's day is over), `went` (from that day on) or back to `interested` (`write`), as `PUT /api/v1/me/event-interests/{event_id}` with `stage`. Never publishes: new choices are private. |
 | `make_interest_private` | Make a choice private, marking Interested first if needed (`write`). |
 | `make_interest_public` | Make a choice public, marking Interested first if needed (`publish`): the person's name appears among the event's interested people and on their profile. |
 | `my_recommendations` | The caller's public [recommendations](event-recommendations.md), each with its `via` app when an agent published it or wrote its reason, as `GET /api/v1/me/event-recommendations`. |
@@ -86,7 +87,7 @@ draft tools with drafts too. `draft_question`, `draft_reply`, `post_question`,
 the web and API, because it reaches the provider.
 
 Read tools are annotated read-only. `unsave_event`, `stop_reminder`,
-`set_reminder` (changing a reminder replaces its timing), `unfollow_artist_or_venue`,
+`set_reminder` (changing a reminder replaces its timing), `set_attendance` (changing a stage replaces it), `unfollow_artist_or_venue`,
 `unmark_interested`, `make_interest_private`, `withdraw_recommendation`,
 `discard_draft`, `unmark_helpful`, `unmark_same_question`, `follow_discussion` (changing a follow replaces its frequency)
 and `unfollow_discussion` are marked destructive; `save_event`, `follow_artist_or_venue`,

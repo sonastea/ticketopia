@@ -268,6 +268,11 @@
         setCount(element, item.interested_count, item.interested_count === 1 ? ' person interested' : ' people interested');
         setHidden(element, item.interested_count === 0); delete element.dataset.countsStale;
       }
+      // Going/Went totals sit beside the interest count and update with it.
+      for (const element of document.querySelectorAll('[data-attendance-count]')) {
+        if (element.dataset.attendanceCount !== item.event_id) continue;
+        element.textContent = (item.going_count ? ` · ${item.going_count} going` : '') + (item.went_count ? ` · ${item.went_count} went` : '');
+      }
       for (const element of recommendations.get(item.event_id) || []) {
         // "2 recommend" visibly, "2 recommend this event" as the chip's name.
         const count = item.recommendation_count, verb = count === 1 ? ' recommends' : ' recommend';

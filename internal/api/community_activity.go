@@ -55,6 +55,8 @@ func (a *api) eventCommunity(ctx context.Context, owner, id string) (eventactivi
 	interest := states[id]
 	result := eventactivity.Community{EventID: id, Counts: eventactivity.CommunityCounts{
 		Interested:      interest.Count,
+		Going:           interest.Going,
+		Went:            interest.Went,
 		Recommendations: previews[id].Recommendations,
 		Discussions:     previews[id].Questions,
 	}}
@@ -71,6 +73,7 @@ func (a *api) eventCommunity(ctx context.Context, owner, id string) (eventactivi
 			Saved:              saves[id],
 			Interested:         interest.Interested,
 			InterestVisibility: interest.Visibility,
+			InterestStage:      interest.Stage,
 			Recommended:        err == nil,
 		}
 	}

@@ -19,10 +19,20 @@ import (
 var ErrNotFound = errors.New("event interest not found")
 var ErrUnavailable = errors.New("event interest unavailable")
 
+// Stages of one choice: Interested, then Going before the event, then Went
+// after it. All are self-reported plans or memories, never proof of a ticket
+// or attendance, and share the choice's visibility.
+const (
+	StageInterested = "interested"
+	StageGoing      = "going"
+	StageWent       = "went"
+)
+
 type Item struct {
 	Event        models.Event     `json:"event"`
 	InterestedAt time.Time        `json:"interested_at"`
 	Visibility   string           `json:"visibility"`
+	Stage        string           `json:"stage"`
 	Meta         models.Freshness `json:"meta"`
 }
 type List struct {
@@ -30,13 +40,20 @@ type List struct {
 	NextCursor *string `json:"next_cursor"`
 }
 type State struct {
+	// Count is every choice on the event, private ones included, at any
+	// stage; Going and Went count those stages, also anonymously.
 	Count      int    `json:"count"`
+	Going      int    `json:"going"`
+	Went       int    `json:"went"`
 	Interested bool   `json:"interested"`
 	Visibility string `json:"visibility,omitempty"`
+	// Stage is the viewer's own stage, when they have a choice.
+	Stage string `json:"stage,omitempty"`
 }
 type Participant struct {
 	Profile      accounts.PublicProfile `json:"profile"`
 	InterestedAt time.Time              `json:"interested_at"`
+	Stage        string                 `json:"stage"`
 }
 type Participants struct {
 	Items      []Participant `json:"items"`
@@ -57,6 +74,9 @@ type Repository interface {
 	// Add creates a choice with a default visibility, preserving any choice
 	// committed concurrently instead of overwriting its visibility.
 	Add(context.Context, string, models.EventDetail, string) (Item, bool, error)
+	// SetStage writes the choice's stage, creating the choice with
+	// visibility when it is new, or (unless preserve) setting visibility.
+	SetStage(ctx context.Context, owner string, detail models.EventDetail, stage, visibility string, preserve bool) (Item, bool, error)
 	Remove(context.Context, string, string) error
 	States(context.Context, string, []string) (map[string]State, error)
 	List(context.Context, string, bool, Query) ([]Item, error)
@@ -68,9 +88,83 @@ type Details interface {
 type Service struct {
 	repo    Repository
 	details Details
+	now     func() time.Time
 }
 
-func New(repo Repository, details Details) *Service { return &Service{repo, details} }
+func New(repo Repository, details Details) *Service { return &Service{repo, details, time.Now} }
+
+// WithClock sets the clock that decides whether Going or Went applies.
+func (s *Service) WithClock(now func() time.Time) *Service { s.now = now; return s }
+
+// Stage validates a stage name.
+func Stage(value string) error {
+	if value != StageInterested && value != StageGoing && value != StageWent {
+		return &accounts.ValidationError{Field: "stage", Message: "choose interested, going or went"}
+	}
+	return nil
+}
+
+// stageFits checks a stage against the event's own date: Going until the
+// event's local day is over, Went from that day on. An unannounced date
+// allows Going but not Went.
+func stageFits(stage string, e models.Event, now time.Time) error {
+	phase := models.PhaseOf(e, now)
+	switch {
+	case stage == StageGoing && phase == models.PhaseAfter:
+		return &accounts.ValidationError{Field: "stage", Message: "this event has passed; mark went if you went"}
+	case stage == StageWent && phase == models.PhaseBefore:
+		return &accounts.ValidationError{Field: "stage", Message: "this event hasn't happened yet; mark going instead"}
+	}
+	return nil
+}
+
+// SetStage sets the viewer's stage for an event, creating the choice when
+// needed. Omitted visibility keeps an existing choice's and uses
+// defaultVisibility only for a new one, as Set does. The stage must fit the
+// event's date.
+func (s *Service) SetStage(ctx context.Context, owner, id, stage string, visibility *string, defaultVisibility string) (Item, bool, error) {
+	if err := ownerID(owner); err != nil {
+		return Item{}, false, err
+	}
+	if err := saved.ValidateID(id); err != nil {
+		return Item{}, false, err
+	}
+	if err := Stage(stage); err != nil {
+		return Item{}, false, err
+	}
+	if visibility != nil {
+		if err := Visibility(*visibility); err != nil {
+			return Item{}, false, err
+		}
+	}
+	item, err := s.repo.Get(ctx, owner, id)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return Item{}, false, err
+	}
+	detail := models.EventDetail{Item: item.Event, Meta: item.Meta}
+	if errors.Is(err, ErrNotFound) {
+		if s.details == nil {
+			return Item{}, false, ErrUnavailable
+		}
+		if detail, err = s.details.Detail(ctx, id); err != nil {
+			return Item{}, false, err
+		}
+	}
+	if detail.Item.ID != id {
+		return Item{}, false, ErrUnavailable
+	}
+	if err := stageFits(stage, detail.Item, s.now()); err != nil {
+		return Item{}, false, err
+	}
+	value := defaultVisibility
+	if visibility != nil {
+		value = *visibility
+	}
+	if err := Visibility(value); err != nil {
+		return Item{}, false, err
+	}
+	return s.repo.SetStage(ctx, owner, detail, stage, value, visibility == nil)
+}
 func Visibility(value string) error {
 	if value != "private" && value != "public" {
 		return &accounts.ValidationError{Field: "visibility", Message: "choose private or public"}

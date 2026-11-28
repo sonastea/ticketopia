@@ -11,7 +11,7 @@ import (
 	"github.com/sonastea/ticketopia/internal/persistence/dberr"
 )
 
-const SupportedSchemaVersion = 29
+const SupportedSchemaVersion = 30
 
 // ErrUnavailable is dberr.ErrUnavailable, so callers that cannot import this
 // package (the API, whose tests this package imports) recognize it too.
@@ -157,7 +157,7 @@ func (p *Pool) validateSchema(ctx context.Context) error {
 		`SELECT draft_id,account_id,event_id,kind,thread_id,parent_id,body,client_name,client_host,grant_id,created_at,expires_at FROM agent_drafts LIMIT 0`,
 		`SELECT event_id, snapshot, data_as_of, community_city, community_country,activity_title FROM event_snapshots LIMIT 0`,
 		`SELECT account_id, event_id, saved_at FROM saved_events LIMIT 0`,
-		`SELECT account_id, event_id, interested_at, visibility FROM event_interests LIMIT 0`,
+		`SELECT account_id, event_id, interested_at, visibility, stage, stage_at FROM event_interests LIMIT 0`,
 		`SELECT account_id, event_id, reason, recommended_at, updated_at, withdrawn_at, via_client_name, via_client_host FROM event_recommendations LIMIT 0`,
 		`SELECT event_id, first_recommended_at FROM recommendation_feed_events LIMIT 0`,
 		`SELECT account_id, window_start, new_publications, reactivations, total_new_publications, total_reactivations, last_published_at FROM recommendation_activity LIMIT 0`,

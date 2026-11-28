@@ -44,7 +44,7 @@ var SignedInTools = map[string]string{
 	"my_radar":     ScopeRead,
 	"find_artists": ScopeRead, "find_venues": ScopeRead, "my_follows": ScopeRead,
 	"follow_artist_or_venue": ScopeWrite, "unfollow_artist_or_venue": ScopeWrite,
-	"my_interested_events": ScopeRead, "mark_interested": ScopeWrite, "unmark_interested": ScopeWrite,
+	"my_interested_events": ScopeRead, "mark_interested": ScopeWrite, "unmark_interested": ScopeWrite, "set_attendance": ScopeWrite,
 	"make_interest_public": ScopePublish, "make_interest_private": ScopeWrite,
 	"recommend_event": ScopePublish, "withdraw_recommendation": ScopePublish, "my_recommendations": ScopeRead,
 	"draft_recommendation": ScopeWrite, "my_drafts": ScopeRead, "discard_draft": ScopeWrite,

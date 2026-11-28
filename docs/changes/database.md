@@ -4,6 +4,12 @@
 
 ## Unreleased
 
+### 2026-11-28 — Going and Went, schema v30
+
+- Schema 30 adds `event_interests.stage` (default `interested`) and
+  `stage_at`. No grant changes. See
+  [persistence](../persistence.md#rolling-update-compatibility).
+
 ### 2026-11-28 — Helpful updates, schema v29
 
 - Schema 29 adds `post_helpful.created_at` and the `helpful_notifications`
@@ -82,13 +88,3 @@
   binary categories, deduplication, and winning-snapshot freshness.
 - Backfill existing snapshots/categories; require drained v13 traffic before
   migration. See [persistence](../persistence.md#durable-identity-boundary).
-
-### 2026-10-08 — Fail-fast runtime permissions
-
-- Validate every required runtime write before HTTP startup with zero-row,
-  rolled-back probes bounded by the startup deadline. Identify missing operation/
-  table grants without leaking credentials; keep migrations schema-only.
-- Remind operators to reconcile runtime grants in the migration success log.
-- Align startup, local SQL/operator grants and setup checks in database-free
-  contract tests; verify missing grants, recovery, no data changes and deadlines
-  on isolated MariaDB. See [permission validation](../persistence.md#startup-permission-validation).

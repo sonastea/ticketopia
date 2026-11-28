@@ -52,7 +52,7 @@ func TestEventCommunitySeparatesPublicCountsFromViewerState(t *testing.T) {
 	}
 
 	code, body, raw := read("", "")
-	if code != 200 || string(body["viewer"]) != "null" || !strings.Contains(raw, `"counts":{"interested":2,"recommendations":1,"discussions":2}`) {
+	if code != 200 || string(body["viewer"]) != "null" || !strings.Contains(raw, `"counts":{"interested":2,"going":0,"went":0,"recommendations":1,"discussions":2}`) {
 		t.Fatal("anonymous read lost counts or invented a viewer", code, raw)
 	}
 	for _, credential := range [][2]string{{browser, ""}, {"", bearer}} {
@@ -374,7 +374,7 @@ func TestEventCommunityTellsQuietEventsFromUnknownOnes(t *testing.T) {
 	WithEventActivity(quietActivity{})(a)
 	for _, token := range []string{"", bearer} {
 		w := accountRequest(a, "GET", "/api/v1/events/"+id+"/community", "", "", token, "", "", "")
-		if w.Code != 200 || !strings.Contains(w.Body.String(), `"counts":{"interested":0,"recommendations":0,"discussions":0}`) {
+		if w.Code != 200 || !strings.Contains(w.Body.String(), `"counts":{"interested":0,"going":0,"went":0,"recommendations":0,"discussions":0}`) {
 			t.Fatal("quiet event", token != "", w.Code, w.Body.String())
 		}
 		w = accountRequest(a, "GET", "/api/v1/events/ticketmaster:Unknown/community", "", "", token, "", "", "")

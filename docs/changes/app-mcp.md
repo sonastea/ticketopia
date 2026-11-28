@@ -4,6 +4,11 @@
 
 ## Unreleased
 
+### 2026-11-28 — `set_attendance`
+
+- `set_attendance` marks the caller's own choice Going or Went (or back to
+  Interested), privately. See [Going and Went](../event-interest.md#going-and-went).
+
 ### 2026-11-28 — `venue_profile`
 
 - A public `venue_profile` tool returns a venue's upcoming shows, genre mix and

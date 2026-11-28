@@ -4,6 +4,12 @@
 
 ## Unreleased
 
+### 2026-11-28 — Going and Went, contract v1.36.0
+
+- Interest writes accept `stage` (`interested`, `going`, `went`); items,
+  participants and states carry `stage`, and states add `going` and `went`
+  counts. See [Going and Went](../event-interest.md#going-and-went).
+
 ### 2026-11-28 — Venue profiles, contract v1.35.0
 
 - `GET /api/v1/venues/{venue_id}/profile` returns a public `VenueProfile`:

@@ -107,7 +107,9 @@ func (d interestDetails) Detail(ctx context.Context, id string) (models.EventDet
 	return d.a.eventDetail(ctx, id)
 }
 func WithEventInterests(repository interests.Repository) Option {
-	return func(a *api) { a.interests = interests.New(repository, interestDetails{a}) }
+	return func(a *api) {
+		a.interests = interests.New(repository, interestDetails{a}).WithClock(func() time.Time { return a.clock() })
+	}
 }
 
 func WithEventRecommendations(repository recommendations.Repository) Option {

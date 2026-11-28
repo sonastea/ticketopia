@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -68,6 +69,17 @@ func (f fakeInterests) Set(_ context.Context, owner, id string, visibility *stri
 	}
 	f.record("interests.Set " + owner + " " + id + " " + chosen)
 	return interests.Item{Event: models.Event{ID: id}, Visibility: chosen, InterestedAt: time.Now()}, true, nil
+}
+func (f fakeInterests) SetStage(_ context.Context, owner, id, stage string, visibility *string, fallback string) (interests.Item, bool, error) {
+	if err := interests.Stage(stage); err != nil {
+		return interests.Item{}, false, err
+	}
+	chosen := fallback
+	if visibility != nil {
+		chosen = *visibility
+	}
+	f.record("interests.SetStage " + owner + " " + id + " " + stage + " " + chosen)
+	return interests.Item{Event: models.Event{ID: id}, Visibility: chosen, Stage: stage, InterestedAt: time.Now()}, true, nil
 }
 func (f fakeInterests) Remove(_ context.Context, owner, id string) error {
 	f.record("interests.Remove " + owner + " " + id)
@@ -239,5 +251,23 @@ func TestFindEventsDefaultsToTheAccountCity(t *testing.T) {
 	f.account.Preferences.City, f.accountErr = "Chicago", errors.New("down")
 	if got, _ := search("owner-token", map[string]any{}); got != "/" {
 		t.Errorf("account unavailable still searched %q", got)
+	}
+}
+
+// set_attendance moves the caller's own choice privately, needs write, and
+// reports a bad stage in words.
+func TestSetAttendanceTool(t *testing.T) {
+	f := &fakeAccount{}
+	base := privateServer(t, f).URL
+	reply := tool(t, base, "owner-token", "set_attendance", map[string]any{"event_id": "ticketmaster:x", "stage": "going"})
+	if reply.Result.IsError || !slices.Contains(f.calls, "interests.SetStage owner-id ticketmaster:x going private") {
+		t.Fatalf("set_attendance: %+v %v", reply.Result, f.calls)
+	}
+	f.calls = nil
+	if reply := tool(t, base, "reader-token", "set_attendance", map[string]any{"event_id": "ticketmaster:x", "stage": "went"}); !reply.Result.IsError || len(f.calls) != 0 {
+		t.Fatalf("read-only token wrote: %+v %v", reply.Result, f.calls)
+	}
+	if reply := tool(t, base, "owner-token", "set_attendance", map[string]any{"event_id": "ticketmaster:x", "stage": "maybe"}); !reply.Result.IsError || !strings.Contains(reply.Result.Content[0].Text, "stage") {
+		t.Fatalf("bad stage: %+v", reply.Result)
 	}
 }

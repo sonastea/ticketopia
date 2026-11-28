@@ -127,6 +127,7 @@ func (a *api) setInterestHandler(c echo.Context) error {
 	}
 	var body struct {
 		Visibility *string `json:"visibility"`
+		Stage      *string `json:"stage"`
 	}
 	if err := decodeAccountJSON(c, &body); err != nil {
 		return accountProblem(c, err)
@@ -142,7 +143,13 @@ func (a *api) setInterestHandler(c echo.Context) error {
 		}
 		fallback = "private"
 	}
-	item, created, err := a.interests.Set(c.Request().Context(), p.Account.ID, id, body.Visibility, fallback)
+	var item interests.Item
+	var created bool
+	if body.Stage != nil {
+		item, created, err = a.interests.SetStage(c.Request().Context(), p.Account.ID, id, *body.Stage, body.Visibility, fallback)
+	} else {
+		item, created, err = a.interests.Set(c.Request().Context(), p.Account.ID, id, body.Visibility, fallback)
+	}
 	if err != nil {
 		return accountProblem(c, err)
 	}
@@ -233,7 +240,7 @@ func (a *api) interestPage(c echo.Context) error {
 		}
 		return a.eventTaskError(c, err, c.Request().PostForm.Get("return_to"))
 	}
-	if err := parseAccountForm(c, "action", "visibility", "return_to"); err != nil {
+	if err := parseAccountForm(c, "action", "visibility", "stage", "return_to"); err != nil {
 		return failure(err)
 	}
 	p, err := a.principal(c, true)
@@ -254,10 +261,12 @@ func (a *api) interestPage(c echo.Context) error {
 	case "set":
 		visibility := c.FormValue("visibility")
 		_, _, err = a.interests.Set(c.Request().Context(), p.Account.ID, id, &visibility, p.Account.InterestVisibility)
+	case "stage":
+		_, _, err = a.interests.SetStage(c.Request().Context(), p.Account.ID, id, c.FormValue("stage"), nil, p.Account.InterestVisibility)
 	case "remove":
 		err = a.interests.Remove(c.Request().Context(), p.Account.ID, id)
 	default:
-		err = &accounts.ValidationError{Field: "action", Message: "choose set or remove"}
+		err = &accounts.ValidationError{Field: "action", Message: "choose set, stage or remove"}
 	}
 	if err != nil {
 		return failure(err)

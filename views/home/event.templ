@@ -237,9 +237,10 @@ templ EventParticipation(page EventPage, noteID string) {
 			</div>
 		}
 		@InterestDetails(page.Detail.Item.ID, page.Interests, page.ActionReturnURL)
+		@AttendanceControl(page.Detail.Item, page.Interests, page.ActionReturnURL, sectionURL(page, "discussion"))
 		<p id={ noteID } class="participation-note">
 			if page.Saves.Enabled {
-				Saves and reminders are private. Interest counts are public; your name appears only if you choose Public. Recommendations are public. None reserve tickets or confirm attendance.
+				Saves and reminders are private. Interest counts are public; your name appears only if you choose Public, and Going and Went follow that choice. Recommendations are public. Going and Went are self-reported; none of these reserve tickets or confirm attendance.
 			} else {
 				Saving and Interested require accounts to be enabled.
 			}

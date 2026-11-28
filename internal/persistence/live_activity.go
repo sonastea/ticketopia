@@ -234,9 +234,10 @@ func (r *ActivityRepository) Counts(ctx context.Context, ids []string) (activity
 		byID[result.Items[i].EventID] = &result.Items[i]
 	}
 	for _, table := range []string{"event_recommendations", "event_interests"} {
-		query := `SELECT event_id,COUNT(*) FROM ` + table + ` WHERE event_id IN (` + strings.Join(slots, ",") + `)`
+		// Interest also counts its Going and Went stages in the same read.
+		query := `SELECT event_id,COUNT(*),SUM(stage='going'),SUM(stage='went') FROM ` + table + ` WHERE event_id IN (` + strings.Join(slots, ",") + `)`
 		if table == "event_recommendations" {
-			query += ` AND withdrawn_at IS NULL`
+			query = `SELECT event_id,COUNT(*),0,0 FROM ` + table + ` WHERE event_id IN (` + strings.Join(slots, ",") + `) AND withdrawn_at IS NULL`
 		}
 		query += ` GROUP BY event_id`
 		r.statements.Add(1)
@@ -246,8 +247,8 @@ func (r *ActivityRepository) Counts(ctx context.Context, ids []string) (activity
 		}
 		for rows.Next() {
 			var id string
-			var n int
-			if rows.Scan(&id, &n) != nil {
+			var n, going, went int
+			if rows.Scan(&id, &n, &going, &went) != nil {
 				rows.Close()
 				return result, activity.ErrUnavailable
 			}
@@ -255,7 +256,7 @@ func (r *ActivityRepository) Counts(ctx context.Context, ids []string) (activity
 				if table == "event_recommendations" {
 					c.RecommendationCount = n
 				} else {
-					c.InterestedCount = n
+					c.InterestedCount, c.GoingCount, c.WentCount = n, going, went
 				}
 			}
 		}

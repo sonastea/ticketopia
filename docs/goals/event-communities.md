@@ -61,7 +61,7 @@ for responsive behavior, shared state, and the authoritative action hierarchy.
 | 7 | Resolve a reported concern. | A moderator reviews the context, makes a proportionate decision, and communicates the outcome appropriately. |
 | 8 | Return for a conversation. | Someone follows a thread, chooses update frequency, and returns to its exact reply through a private in-app notification. See [followed discussions](../followed-discussions.md). |
 | 9 | Contribute after attending. | Someone shares a reflection or venue tip in a discussion; structured Went prompts are later. |
-| Later | Share attendance plans. | Someone marks Going/Went and understands visibility and that attendance is self-reported. |
+| Later | Share attendance plans. | Someone marks Going/Went and understands visibility and that attendance is self-reported. Implemented ([Going and Went](../event-interest.md#going-and-went)); verify in the pilot. |
 
 Verify these outcomes on mobile as well as desktop; tablet context must collapse
 without losing event/thread identity. A private save should never publish social

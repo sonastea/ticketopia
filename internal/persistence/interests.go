@@ -24,12 +24,12 @@ func (p *Pool) Interests() *InterestRepository {
 	return &InterestRepository{p.db, p.config.QueryTimeout}
 }
 
-const interestColumns = `e.snapshot,e.data_as_of,i.interested_at,i.visibility`
+const interestColumns = `e.snapshot,e.data_as_of,i.interested_at,i.visibility,i.stage`
 
 func scanInterest(row interface{ Scan(...any) error }) (interests.Item, error) {
 	var item interests.Item
 	var snapshot []byte
-	err := row.Scan(&snapshot, &item.Meta.DataAsOf, &item.InterestedAt, &item.Visibility)
+	err := row.Scan(&snapshot, &item.Meta.DataAsOf, &item.InterestedAt, &item.Visibility, &item.Stage)
 	if errors.Is(err, sql.ErrNoRows) {
 		return item, interests.ErrNotFound
 	}
@@ -48,17 +48,29 @@ func (r *InterestRepository) Get(ctx context.Context, owner, id string) (interes
 	return scanInterest(r.db.QueryRowContext(ctx, `SELECT `+interestColumns+` FROM event_interests i JOIN event_snapshots e ON e.event_id=i.event_id WHERE i.account_id=? AND i.event_id=?`, owner, id))
 }
 func (r *InterestRepository) Set(ctx context.Context, owner string, detail models.EventDetail, visibility string) (interests.Item, bool, error) {
-	return r.set(ctx, owner, detail, visibility, false)
+	return r.set(ctx, owner, detail, visibility, false, "")
+}
+
+// SetStage writes the choice's stage under the same row lock as visibility
+// changes; a new choice gets visibility, and an existing one keeps its own
+// when preserve is set.
+func (r *InterestRepository) SetStage(ctx context.Context, owner string, detail models.EventDetail, stage, visibility string, preserve bool) (interests.Item, bool, error) {
+	if err := interests.Stage(stage); err != nil {
+		return interests.Item{}, false, err
+	}
+	return r.set(ctx, owner, detail, visibility, preserve, stage)
 }
 
 // Add applies a default visibility only to a new choice. The existence check
 // happens under the row lock, so an explicit choice committed after the
 // caller's read keeps its visibility.
 func (r *InterestRepository) Add(ctx context.Context, owner string, detail models.EventDetail, visibility string) (interests.Item, bool, error) {
-	return r.set(ctx, owner, detail, visibility, true)
+	return r.set(ctx, owner, detail, visibility, true, "")
 }
 
-func (r *InterestRepository) set(ctx context.Context, owner string, detail models.EventDetail, visibility string, preserve bool) (interests.Item, bool, error) {
+// set writes a choice; stage "" keeps an existing choice's stage (a new one
+// is Interested).
+func (r *InterestRepository) set(ctx context.Context, owner string, detail models.EventDetail, visibility string, preserve bool, stage string) (interests.Item, bool, error) {
 	if err := interests.Visibility(visibility); err != nil {
 		return interests.Item{}, false, err
 	}
@@ -69,7 +81,7 @@ func (r *InterestRepository) set(ctx context.Context, owner string, detail model
 	ctx, cancel := context.WithTimeout(ctx, r.timeout)
 	defer cancel()
 	for attempt := range 3 {
-		item, created, retry, err := r.setOnce(ctx, owner, detail, visibility, preserve, args, data)
+		item, created, retry, err := r.setOnce(ctx, owner, detail, visibility, preserve, stage, args, data)
 		if err == nil {
 			if created {
 				notifyActivityMembership(r.db, owner)
@@ -89,7 +101,7 @@ func (r *InterestRepository) set(ctx context.Context, owner string, detail model
 	}
 	panic("unreachable")
 }
-func (r *InterestRepository) setOnce(ctx context.Context, owner string, detail models.EventDetail, visibility string, preserve bool, args []any, data []byte) (interests.Item, bool, bool, error) {
+func (r *InterestRepository) setOnce(ctx context.Context, owner string, detail models.EventDetail, visibility string, preserve bool, stage string, args []any, data []byte) (interests.Item, bool, bool, error) {
 	defer trace.StartRegion(ctx, "sql.tx").End()
 	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
@@ -105,7 +117,10 @@ func (r *InterestRepository) setOnce(ctx context.Context, owner string, detail m
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM event_interests WHERE account_id=? AND event_id=? FOR UPDATE`, owner, detail.Item.ID).Scan(&count); err != nil {
 		return interests.Item{}, false, retryable(err), err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO event_interests (account_id,event_id,visibility) VALUES (?,?,?) ON DUPLICATE KEY UPDATE visibility=IF(?,visibility,VALUES(visibility))`, owner, detail.Item.ID, visibility, preserve)
+	// stage_at is assigned before stage, so it compares against the old stage.
+	_, err = tx.ExecContext(ctx, `INSERT INTO event_interests (account_id,event_id,visibility,stage,stage_at) VALUES (?,?,?,IF(?='','interested',?),IF(?='',NULL,UTC_TIMESTAMP(6)))
+ ON DUPLICATE KEY UPDATE visibility=IF(?,visibility,VALUES(visibility)),stage_at=IF(?<>'' AND stage<>?,UTC_TIMESTAMP(6),stage_at),stage=IF(?='',stage,?)`,
+		owner, detail.Item.ID, visibility, stage, stage, stage, preserve, stage, stage, stage, stage)
 	if err != nil {
 		return interests.Item{}, false, retryable(err), err
 	}
@@ -161,7 +176,8 @@ func (r *InterestRepository) States(ctx context.Context, owner string, ids []str
 		args = append(args, id)
 		result[id] = interests.State{}
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT event_id,COUNT(*),MAX(account_id=?),COALESCE(MAX(CASE WHEN account_id=? THEN visibility END),'') FROM event_interests WHERE event_id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")+`) GROUP BY event_id`, args...)
+	args = append([]any{owner}, args...)
+	rows, err := r.db.QueryContext(ctx, `SELECT event_id,COUNT(*),SUM(stage='going'),SUM(stage='went'),MAX(account_id=?),COALESCE(MAX(CASE WHEN account_id=? THEN visibility END),''),COALESCE(MAX(CASE WHEN account_id=? THEN stage END),'') FROM event_interests WHERE event_id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")+`) GROUP BY event_id`, args...)
 	if err != nil {
 		return nil, safeError("event interest states", err)
 	}
@@ -169,7 +185,7 @@ func (r *InterestRepository) States(ctx context.Context, owner string, ids []str
 	for rows.Next() {
 		var id string
 		var state interests.State
-		if err := rows.Scan(&id, &state.Count, &state.Interested, &state.Visibility); err != nil {
+		if err := rows.Scan(&id, &state.Count, &state.Going, &state.Went, &state.Interested, &state.Visibility, &state.Stage); err != nil {
 			return nil, safeError("event interest states", err)
 		}
 		result[id] = state
@@ -214,7 +230,7 @@ func (r *InterestRepository) List(ctx context.Context, owner string, public bool
 func (r *InterestRepository) Participants(ctx context.Context, id string, q interests.Query) ([]interests.Participant, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.timeout)
 	defer cancel()
-	query := `SELECT a.account_id,a.display_name,a.bio,i.interested_at FROM event_interests i JOIN accounts a ON a.account_id=i.account_id WHERE i.event_id=? AND i.visibility='public'`
+	query := `SELECT a.account_id,a.display_name,a.bio,i.interested_at,i.stage FROM event_interests i JOIN accounts a ON a.account_id=i.account_id WHERE i.event_id=? AND i.visibility='public'`
 	args := []any{id}
 	if q.Cursor != nil {
 		query += ` AND (i.interested_at<? OR (i.interested_at=? AND i.account_id<?))`
@@ -230,7 +246,7 @@ func (r *InterestRepository) Participants(ctx context.Context, id string, q inte
 	items := []interests.Participant{}
 	for rows.Next() {
 		var item interests.Participant
-		if err := rows.Scan(&item.Profile.ID, &item.Profile.DisplayName, &item.Profile.Bio, &item.InterestedAt); err != nil {
+		if err := rows.Scan(&item.Profile.ID, &item.Profile.DisplayName, &item.Profile.Bio, &item.InterestedAt, &item.Stage); err != nil {
 			return nil, safeError("public interest participants", err)
 		}
 		items = append(items, item)

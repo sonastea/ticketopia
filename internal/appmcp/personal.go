@@ -35,6 +35,7 @@ type Catalog interface {
 type Interests interface {
 	List(ctx context.Context, owner string, public bool, values url.Values) (interests.List, error)
 	Set(ctx context.Context, owner, id string, visibility *string, defaultVisibility string) (interests.Item, bool, error)
+	SetStage(ctx context.Context, owner, id, stage string, visibility *string, defaultVisibility string) (interests.Item, bool, error)
 	Remove(ctx context.Context, owner, id string) error
 }
 
@@ -106,7 +107,8 @@ func addPersonalTools(server *mcp.Server, d Deps) {
 	if d.Interests != nil {
 		addTool(server, d, &mcp.Tool{Name: "my_interested_events", Title: "My Interested events", OutputSchema: outputSchema[interests.List](),
 			Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &no},
-			Description: "Events the signed-in user marked Interested, newest first, each with its visibility (private, or public on their profile). " +
+			Description: "Events the signed-in user marked Interested, newest first, each with its visibility (private, or public on their profile) " +
+				"and stage (interested, or the self-reported going or went set with set_attendance). " +
 				"For the next page, pass next_cursor as cursor with the same limit."},
 			privateTool(d, func(ctx context.Context, owner string, in pageInput) (interests.List, error) {
 				return d.Interests.List(ctx, owner, false, in.values())
@@ -123,9 +125,22 @@ func addPersonalTools(server *mcp.Server, d Deps) {
 				item, created, err := d.Interests.Set(ctx, owner, in.EventID, nil, "private")
 				return interestState{EventID: in.EventID, Interested: true, Created: created, Item: &item}, err
 			}))
+		// set_attendance moves the same choice through Interested, Going and
+		// Went. Like mark_interested it never publishes.
+		addTool(server, d, &mcp.Tool{Name: "set_attendance", Title: "Set Going or Went", OutputSchema: outputSchema[interestState](),
+			// Changing a stage replaces the previous one, as set_reminder does.
+			Annotations: &mcp.ToolAnnotations{DestructiveHint: &yes, IdempotentHint: true, OpenWorldHint: &no},
+			Description: "Record the signed-in user's own plan or memory for an event, as the stage of their Interested choice: going (before or on the event's day), " +
+				"went (from the event's day on), or interested (back to just Interested). Going and Went are self-reported, never proof of a ticket or attendance. " +
+				"Only do this when the user says so. A new choice is private and an existing one keeps its visibility; this never makes it public " +
+				"(make_interest_public does, only when the user asks). To clear it entirely, use unmark_interested. A stage that doesn't fit the event's date is refused with a reason."},
+			privateTool(d, func(ctx context.Context, owner string, in attendanceInput) (interestState, error) {
+				item, created, err := d.Interests.SetStage(ctx, owner, in.EventID, in.Stage, nil, "private")
+				return interestState{EventID: in.EventID, Interested: err == nil, Created: created, Item: &item}, err
+			}))
 		addTool(server, d, &mcp.Tool{Name: "unmark_interested", Title: "Remove Interested", OutputSchema: outputSchema[interestState](),
 			Annotations: &mcp.ToolAnnotations{DestructiveHint: &yes, IdempotentHint: true, OpenWorldHint: &no},
-			Description: "Remove the user's Interested choice for an event, public or private. Removing one that is not set changes nothing."},
+			Description: "Remove the user's Interested choice for an event, public or private, including any Going or Went stage. Removing one that is not set changes nothing."},
 			privateTool(d, func(ctx context.Context, owner string, in eventInput) (interestState, error) {
 				return interestState{EventID: in.EventID}, d.Interests.Remove(ctx, owner, in.EventID)
 			}))
@@ -222,6 +237,11 @@ type followState struct {
 	Following bool          `json:"following"`
 	Created   bool          `json:"created"`
 	Item      *follows.Item `json:"item,omitempty"`
+}
+
+type attendanceInput struct {
+	EventID string `json:"event_id" jsonschema:"event ID from find_events"`
+	Stage   string `json:"stage" jsonschema:"going, went, or interested"`
 }
 
 type interestState struct {

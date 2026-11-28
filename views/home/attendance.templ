@@ -1,0 +1,52 @@
+package home
+
+import "github.com/sonastea/ticketopia/internal/interests"
+import "github.com/sonastea/ticketopia/internal/models"
+import "github.com/sonastea/ticketopia/views/layouts"
+import "github.com/sonastea/ticketopia/views/components/button"
+
+// AttendanceControl moves the viewer's Interested choice to Going before the
+// event and asks "Did you go?" after it. Plain forms: it works without script
+// and returns to the page. Going and Went are self-reported, with the
+// choice's own visibility.
+templ AttendanceControl(event models.Event, view InterestView, returnURL, shareURL string) {
+	if view.Enabled && view.SignedIn && view.Error == "" {
+		{{ state := view.States[event.ID] }}
+		<div class="attendance" data-attendance={ event.ID } data-attendance-stage={ state.Stage }>
+			if models.PhaseOf(event, layouts.Now(ctx)) != models.PhaseAfter {
+				if state.Stage == interests.StageGoing {
+					<p class="attendance-state">You're going</p>
+					@attendanceForm(event.ID, view, returnURL, "stage", interests.StageInterested, "Not going", "Not going to " + event.Name)
+				} else {
+					@attendanceForm(event.ID, view, returnURL, "stage", interests.StageGoing, "I'm going", "I'm going to " + event.Name)
+				}
+			} else if state.Stage == interests.StageWent {
+				<p class="attendance-state">You went</p>
+				<a href={ templ.URL(shareURL) } class="text-link attendance-share" data-panel-link>Share a tip for the next visitor</a>
+				@attendanceForm(event.ID, view, returnURL, "stage", interests.StageInterested, "Undo", "Undo that you went to " + event.Name + "; you stay Interested")
+			} else if state.Stage == interests.StageGoing {
+				<p class="attendance-state" id={ "attendance-question-" + event.ID }>Did you go?</p>
+				<div class="attendance-choices" role="group" aria-labelledby={ "attendance-question-" + event.ID }>
+					@attendanceForm(event.ID, view, returnURL, "stage", interests.StageWent, "Yes, I went", "Yes, I went to " + event.Name)
+					@attendanceForm(event.ID, view, returnURL, "remove", "", "No", "No, I didn't go to " + event.Name)
+				</div>
+			} else {
+				@attendanceForm(event.ID, view, returnURL, "stage", interests.StageWent, "I went", "I went to " + event.Name)
+			}
+		</div>
+	}
+}
+
+templ attendanceForm(id string, view InterestView, returnURL, action, stage, label, accessible string) {
+	<form method="post" action={ interestAction(id) } class="attendance-form">
+		<input type="hidden" name="csrf_token" value={ view.CSRF }/>
+		<input type="hidden" name="return_to" value={ returnURL }/>
+		<input type="hidden" name="action" value={ action }/>
+		if stage != "" {
+			<input type="hidden" name="stage" value={ stage }/>
+		}
+		@button.Button(button.Props{Type: button.TypeSubmit, Variant: button.VariantOutline, Class: "button-quiet", Attributes: templ.Attributes{"aria-label": accessible}}) {
+			{ label }
+		}
+	</form>
+}

@@ -47,6 +47,15 @@ func (r *interestStub) Add(ctx context.Context, owner string, detail models.Even
 	}
 	return r.Set(ctx, owner, detail, visibility)
 }
+func (r *interestStub) SetStage(ctx context.Context, owner string, detail models.EventDetail, stage, visibility string, preserve bool) (interests.Item, bool, error) {
+	item, exists := r.items[owner][detail.Item.ID]
+	if !exists || !preserve {
+		item, _, _ = r.Set(ctx, owner, detail, visibility)
+	}
+	item.Stage = stage
+	r.items[owner][detail.Item.ID] = item
+	return item, !exists, nil
+}
 func (r *interestStub) Remove(_ context.Context, owner, id string) error {
 	delete(r.items[owner], id)
 	return nil
@@ -249,5 +258,37 @@ func TestParticipantPagesPreserveOnlySafeReturnContext(t *testing.T) {
 	w = accountRequest(a, "GET", "/events/"+id+"/interested-users?return_to=%2F&return_to=%2Fsaved", "", "", "", "", "", "")
 	if w.Code != 400 {
 		t.Fatal("repeated participant return accepted", w.Code)
+	}
+}
+
+// Going and Went go through the same interest routes: JSON stage writes keep
+// the token's private default, refuse stages that don't fit the event's date
+// (this fixture's date is unannounced, so Went doesn't fit), and the ordinary
+// form moves the stage and returns to the page.
+func TestInterestStagesThroughAPIAndForms(t *testing.T) {
+	a, account, repo, browser, bearer, csrf, id := interestAPI(t)
+	path := "/api/v1/me/event-interests/" + id
+	for _, tc := range []struct {
+		body, want string
+		status     int
+	}{
+		{`{"stage":"maybe"}`, `"stage"`, 400},
+		{`{"stage":null}`, ``, 400},
+		{`{"stage":"went"}`, `hasn't happened yet`, 400},
+		{`{"stage":"going"}`, `"stage":"going"`, 201},
+		{`{"stage":"going"}`, `"visibility":"private"`, 200},
+	} {
+		w := accountRequest(a, "PUT", path, tc.body, "", bearer, "", "", "")
+		if w.Code != tc.status || !strings.Contains(w.Body.String(), tc.want) {
+			t.Errorf("PUT %s: %d %s", tc.body, w.Code, w.Body.String())
+		}
+	}
+	if got := repo.items[account.account.ID][id].Stage; got != interests.StageGoing {
+		t.Fatalf("stored stage: %q", got)
+	}
+	form := url.Values{"csrf_token": {csrf}, "action": {"stage"}, "stage": {"interested"}, "return_to": {"/events/" + id}}
+	w := accountRequest(a, "POST", "/interests/"+id, form.Encode(), browser, "", "", "https://events.example", "application/x-www-form-urlencoded")
+	if w.Code != 303 || w.Header().Get("Location") != "/events/"+id || repo.items[account.account.ID][id].Stage != interests.StageInterested {
+		t.Fatalf("form stage: %d %s %+v", w.Code, w.Body.String(), repo.items[account.account.ID][id])
 	}
 }

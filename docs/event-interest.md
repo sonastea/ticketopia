@@ -23,6 +23,32 @@ Runtime needs SELECT plus INSERT/UPDATE/DELETE on `event_interests`, and the exi
 event/provider/snapshot write privileges. Operator examples include these grants.
 The running development database is not changed by the isolated test suite.
 
+## Going and Went
+
+Going and Went are later stages of the same Interested choice: one record per
+person and event, with one visibility.
+
+- **Before or on the event's local day:** the event page offers **I'm going**.
+  Going can go back to **Not going** (Interested again).
+- **After the event's day:** a Going choice asks **Did you go?** Yes marks Went
+  and links to **Share a tip for the next visitor** (the event's Questions &
+  tips, with after-show starters). No removes the choice. Without a choice, or
+  with plain Interested, **I went** marks Went directly; **Undo** goes back to Interested.
+- **Rules:** Going fits until the event's local day is over and Went from that
+  day on, in the event's (or venue's) time zone. An unannounced date allows
+  Going only. Other stages are refused with a reason.
+- **Visibility:** a stage never changes visibility. Private choices count
+  anonymously, and public ones name the person with their stage on participant
+  lists and their profile. The Interested button reads "Going · Private" or
+  "Went · Public". Removing Interested removes the stage too.
+- **Meaning:** both are self-reported plans and memories. They never prove a
+  ticket or attendance, and the participation note says so.
+
+Schema 30 adds `event_interests.stage` (`interested`, `going`, `went`;
+existing choices stay `interested`) and `stage_at`. States add anonymous
+`going` and `went` counts and the viewer's `stage`; participants and lists
+carry `stage`.
+
 ## Privacy and public activity
 
 - A new account's interest visibility defaults to **Private**. The profile setting

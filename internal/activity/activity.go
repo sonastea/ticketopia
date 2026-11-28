@@ -81,6 +81,10 @@ type Count struct {
 	EventID             string `json:"event_id"`
 	RecommendationCount int    `json:"recommendation_count"`
 	InterestedCount     int    `json:"interested_count"`
+	// GoingCount and WentCount are interest at those self-reported stages,
+	// private choices included, anonymously.
+	GoingCount int `json:"going_count"`
+	WentCount  int `json:"went_count"`
 }
 type Counts struct {
 	AsOf  time.Time `json:"as_of"`

@@ -58,7 +58,9 @@
           ], { duration: 280, easing: 'linear' });
         }
         button.setAttribute('aria-pressed', String(state.interested));
-        const text = form.dataset.interestCollection === 'true' && state.interested ? `Remove interest · ${label(visibility)}` : `Interested · ${label(visibility)}`;
+        // A Going or Went choice names its stage, as the server renders it.
+        const stage = state.interested ? ({ going: 'Going', went: 'Went' })[state.stage] : undefined;
+        const text = form.dataset.interestCollection === 'true' && state.interested ? `Remove interest · ${label(visibility)}` : `${stage || 'Interested'} · ${label(visibility)}`;
         button.setAttribute('aria-label', `${text} — ${state.interested ? 'Remove' : 'Mark'} interest for ${form.dataset.eventName}`);
         button.querySelector('span').textContent = text;
       }
@@ -68,6 +70,21 @@
       const number = document.createElement('strong'); number.textContent = state.count;
       node.replaceChildren(number, document.createTextNode(state.count === 1 ? ' person interested' : ' people interested'));
       node.hidden = state.count === 0;
+    }
+    for (const node of document.querySelectorAll('[data-attendance-count]')) {
+      if (node.dataset.attendanceCount !== id) continue;
+      node.textContent = (state.going ? ` · ${state.going} going` : '') + (state.went ? ` · ${state.went} went` : '');
+    }
+    // The Going/Went control is plain forms rendered for one stage. If the
+    // choice left that stage here (removed, or back to Interested), its
+    // buttons would act on a choice that no longer exists: hide them until
+    // the next load, which renders the right ones.
+    for (const node of document.querySelectorAll('[data-attendance]')) {
+      if (node.dataset.attendance !== id) continue;
+      // Its plain forms post with the same rotated token as the interest forms.
+      if (csrf) node.querySelectorAll('input[name="csrf_token"]').forEach(input => { input.value = csrf; });
+      const shown = node.dataset.attendanceStage;
+      if ((shown === 'going' || shown === 'went') && (!state.interested || state.stage !== shown)) node.hidden = true;
     }
     for (const details of document.querySelectorAll('[data-interest-details]')) {
       if (details.dataset.interestDetails !== id) continue;
@@ -134,7 +151,11 @@
           const avatar = document.createElement('span'); avatar.className = 'avatar'; avatar.setAttribute('aria-hidden', 'true');
           avatar.textContent = words.length > 1 ? letter(words[0]) + letter(words[words.length - 1]) : letter(words[0]);
           const name = document.createElement('span'); name.textContent = item.profile.display_name;
-          link.append(avatar, name); entry.append(link); list.append(entry);
+          link.append(avatar, name); entry.append(link);
+          // Matches the server render's stage label beside the name.
+          const stage = ({ going: 'Going', went: 'Went' })[item.stage];
+          if (stage) { const pill = document.createElement('span'); pill.className = 'stage-label'; pill.textContent = stage; entry.append(pill); }
+          list.append(entry);
         }
         node.replaceChildren(list);
         if (!data.items.length) node.append(document.createTextNode('No public participants on this page.'));

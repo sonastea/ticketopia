@@ -4,6 +4,14 @@
 
 ## Unreleased
 
+### 2026-11-28 — Going and Went
+
+- Interested now has later stages: **I'm going** before the event, then **Did
+  you go?** after it, where Yes marks Went and offers the after-show composer.
+  They share the choice's visibility, count anonymously, and show on public
+  participant lists and profiles only for public choices. Both are
+  self-reported. See [Going and Went](../event-interest.md#going-and-went).
+
 ### 2026-11-28 — Prompts that follow the event, and venue tips
 
 - The question composer's starters and the empty **Questions & tips** line now
