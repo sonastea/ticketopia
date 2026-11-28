@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+### 2026-11-28 — `venue_profile`
+
+- A public `venue_profile` tool returns a venue's upcoming shows, genre mix and
+  typical advertised entry price from stored listings, as
+  `GET /api/v1/venues/{venue_id}/profile`. `find_events` accepts `venue_id`
+  for every listing at a venue. See [venue profiles](../venue-profiles.md).
+
 ### 2026-11-27 — `find_events` metro areas and runs
 
 - `find_events` takes opt-in `area=metro` (for example the Los Angeles area) and
@@ -82,13 +89,4 @@
   route's service method: `my_followed_discussions`, `my_notifications` and
   `my_preferences` (`read`), and `mark_notification_read`, `follow_discussion`
   and `unfollow_discussion` (`write`). See
-  [tools](../app-mcp.md#tools).
-
-### 2026-11-15 — Public community read tools
-
-- Add public, read-only tools for community reads that had only an HTTP
-  route, each calling the route's service method: `event_recommendations`,
-  `event_interested_people`, `event_discussions` and `discussion_thread`
-  (a thread with a page of its replies), `community_recommendations`,
-  `community_discussions`, `user_profile` and `happening_now`. Their profile IDs feed `profile_activity`. See
   [tools](../app-mcp.md#tools).

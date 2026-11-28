@@ -96,6 +96,8 @@ their status; they describe intended work rather than available features.
   preferences, structured explanations, first-run/freshness states and versioned pagination.
 - [Private artist and venue follows](follows.md): authenticated name search,
   follow/unfollow, durable owner-only collections and equivalent APIs.
+- [Venue profiles](venue-profiles.md): public venue pages and API with
+  upcoming shows, genre mix and first-observed advertised prices.
 - [Reliable event history](event-history.md): durable artist/venue catalogs,
   database-backed Discover and coverage-aware fallback, dated public detail
   history, missing-event refreshes, collection receipts and shared provider accounting.

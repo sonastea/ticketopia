@@ -216,10 +216,20 @@ func TestFindEventsDefaultsToTheAccountCity(t *testing.T) {
 		"explicit city":               {"owner-token", map[string]any{"city": "Denver", "country": "US"}, "Denver/US"},
 		"country only":                {"owner-token", map[string]any{"country": "CA"}, "/CA"},
 		"anonymous":                   {"", map[string]any{}, "/"},
+		"one venue":                   {"owner-token", map[string]any{"venue_id": "ticketmaster:Hall"}, "/"},
 	} {
 		got, out := search(c.token, c.args)
 		if got != c.want || out["default_location"] != nil {
 			t.Errorf("%s: searched %q, default %v", name, got, out["default_location"])
+		}
+	}
+	if search("owner-token", map[string]any{"venue_id": "ticketmaster:Hall"}); f.events.query.VenueID != "ticketmaster:Hall" {
+		t.Errorf("venue_id not passed to the search: %+v", f.events.query)
+	}
+	// An empty venue_id is a mistake, never a search of every venue.
+	for _, empty := range []string{"", "  "} {
+		if reply := tool(t, base, "owner-token", "find_events", map[string]any{"venue_id": empty}); !reply.Result.IsError || !strings.Contains(reply.Result.Content[0].Text, "venue_id") {
+			t.Errorf("empty venue_id %q: %+v", empty, reply.Result)
 		}
 	}
 	f.account.Preferences.City = ""

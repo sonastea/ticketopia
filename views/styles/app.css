@@ -3028,6 +3028,40 @@ html:has(.filter-sheet:modal) {
   max-inline-size: 65ch;
 }
 
+/* Venue profile: a header, then three plain sections divided by hairlines. */
+.venue-page { display: grid; gap: 2rem; }
+.venue-header { display: grid; gap: .375rem; justify-items: start; }
+.venue-header h1 { margin: 0; }
+.venue-kind { margin: 0; color: var(--muted); font-size: .8125rem; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; }
+.venue-address { margin: 0; color: var(--muted); }
+.venue-follow { margin-block-start: .5rem; }
+.venue-follow + .field-note, .venue-follow-signin { margin-block-start: .25rem; }
+.venue-follow-signin { display: inline-flex; align-items: center; min-block-size: 2.75rem; }
+.venue-section { display: grid; gap: .75rem; padding-block-start: 1.5rem; border-block-start: 1px solid var(--line); }
+.venue-section h2 { margin: 0; font-size: 1.125rem; }
+.venue-section > p { margin: 0; max-inline-size: 65ch; }
+.venue-shows, .venue-genres { list-style: none; margin: 0; padding: 0; display: grid; }
+.venue-show { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .75rem; padding-block: .25rem; }
+.venue-show + .venue-show { border-block-start: 1px solid color-mix(in oklch, var(--ink) 8%, transparent); }
+.venue-show-name { display: inline-flex; align-items: center; min-block-size: 2.75rem; min-inline-size: 2.75rem; font-weight: 650; }
+.venue-show-stale { color: var(--warning); font-size: .8125rem; font-weight: 650; }
+.venue-show-date, .venue-show-dates { color: var(--muted); font-size: .875rem; font-variant-numeric: tabular-nums; }
+.venue-show-dates::before { content: "· "; }
+.venue-more { display: inline-flex; align-items: center; justify-self: start; min-block-size: 2.75rem; }
+.venue-genres { gap: .5rem; max-inline-size: 36rem; }
+.venue-genre { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .75rem; align-items: baseline; }
+.venue-genre-count { font-variant-numeric: tabular-nums; color: var(--muted); }
+.venue-genre-bar { grid-column: 1 / -1; block-size: .375rem; border-radius: .25rem; background: color-mix(in oklch, var(--brand-soft) 60%, var(--surface)); overflow: clip; }
+.venue-genre-bar > span { display: block; block-size: 100%; background: var(--brand); border-radius: inherit; }
+.venue-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; }
+.venue-price-value { font-size: clamp(1.5rem, 1.25rem + 1vw, 2rem); font-weight: 750; font-variant-numeric: tabular-nums; }
+.venue-price-label { color: var(--muted); }
+.venue-profile-link { display: inline-flex; align-items: center; min-block-size: 2.75rem; }
+@media (forced-colors: active) {
+  .venue-genre-bar { border: 1px solid CanvasText; }
+  .venue-genre-bar > span { background: CanvasText; }
+}
+
 .availability-label {
   display: inline-block;
   font-size: .8125rem;

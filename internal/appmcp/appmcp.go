@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"reflect"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -33,6 +34,11 @@ type Events interface {
 	Categories(context.Context) (models.CategoryList, error)
 }
 
+// Venues reads a venue's public profile from stored listings.
+type Venues interface {
+	VenueProfile(context.Context, string) (models.VenueProfile, error)
+}
+
 // Details reads one event, including any durable last-known fallback.
 type Details interface {
 	Detail(context.Context, string) (models.EventDetail, error)
@@ -41,8 +47,10 @@ type Details interface {
 type Deps struct {
 	Events  Events
 	Details Details
-	Now     func() time.Time
-	Logger  zerolog.Logger
+	// Venues, when set, enables the public venue_profile tool.
+	Venues Venues
+	Now    func() time.Time
+	Logger zerolog.Logger
 	// Metrics, when set, counts tool calls for the periodic MCP metrics log.
 	Metrics *Metrics
 	// Describe turns a service error into the user-facing message the JSON API
@@ -123,16 +131,16 @@ func NewServer(d Deps) *mcp.Server {
 	server.AddReceivingMiddleware(observe(d.Logger, d.Metrics), checkArguments(d.arguments))
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true}
 	addTool(server, d, &mcp.Tool{Name: "find_events", Title: "Find events", OutputSchema: outputSchema[eventSearch](), Annotations: readOnly,
-		Description: "Search events by city and country (ISO code such as US), dates, category, or keyword. " +
+		Description: "Search events by city and country (ISO code such as US), dates, category, keyword, or venue_id (one venue's listings in the date range, no city needed). " +
 			"Dates are YYYY-MM-DD and match each event's local date; start_date defaults to today in UTC and end_date to 90 days after it, at most 366 days. " +
-			"When signed in, a search without city, country or keyword uses the city saved in the user's account, reported as default_location. " +
+			"When signed in, a search without city, country, keyword or venue_id uses the city saved in the user's account, reported as default_location. " +
 			"area=metro widens a city in a known metro area (currently Los Angeles, with Inglewood, Hollywood, Anaheim and other nearby cities) and reports it as area; other cities are searched exactly. " +
 			"fold=run lists each run (the same event name at the same venue, such as a theatre run or timed entry slots) once, as its earliest listing with a run summary whose count includes that listing; total then counts runs. " +
 			"Ticket add-ons such as seat upgrades are not listed. " +
 			"For the next page, pass next_cursor as cursor with exactly the same other arguments."},
 		func(ctx context.Context, req *mcp.CallToolRequest, in findInput) (*mcp.CallToolResult, eventSearch, error) {
 			var out eventSearch
-			if in.City == "" && in.Country == "" && in.Keyword == "" {
+			if in.City == "" && in.Country == "" && in.Keyword == "" && in.VenueID == nil {
 				out.DefaultLocation = d.rememberedCity(ctx, callerID(req))
 				if out.DefaultLocation != nil {
 					in.City, in.Country = out.DefaultLocation.City, out.DefaultLocation.Country
@@ -158,6 +166,21 @@ func NewServer(d Deps) *mcp.Server {
 		toolErrors(d, func(ctx context.Context, in detailsInput) (models.EventDetail, error) {
 			return d.Details.Detail(ctx, in.EventID)
 		}))
+	if d.Venues != nil {
+		addTool(server, d, &mcp.Tool{Name: "venue_profile", Title: "Venue profile", OutputSchema: outputSchema[models.VenueProfile](), Annotations: readOnly,
+			Description: "What a venue is like, from listings Ticketopia has stored (no live provider lookup), by venue ID: the id of an event's venues entry " +
+				"from find_events or event_details (item.venues[0].id), or an id from find_venues (for example ticketmaster:KovZ...). Returns the venue, upcoming shows " +
+				"(one per name, soonest first; dates counts that name's upcoming listings; each event's meta.stale means it is last-known and may no longer be listed, " +
+				"so say so; upcoming_more means more names follow: use find_events with venue_id, category_id all and an end_date up to 366 days ahead, since it defaults to 90), " +
+				"and for listings dated in the past year and upcoming: genres (listings counted once by primary genre, with other and unknown counts, " +
+				"and the from/to dates they span) and prices (the median, low and high of each listing's lowest advertised price when first seen, " +
+				"in one currency, only when enough is true; priced, missing and other_currency say how many listings each figure rests on). " +
+				"These describe observed Ticketmaster listings, which may be only part of the venue's programme: advertised prices, not checkout totals. " +
+				"A venue never seen in a stored listing is not found."},
+			toolErrors(d, func(ctx context.Context, in venueInput) (models.VenueProfile, error) {
+				return d.Venues.VenueProfile(ctx, in.VenueID)
+			}))
+	}
 	addPrivateTools(server, d)
 	addPersonalTools(server, d)
 	addPublishingTools(server, d)
@@ -178,17 +201,18 @@ func Handler(d Deps) http.Handler {
 }
 
 type findInput struct {
-	City       string `json:"city,omitempty" jsonschema:"city name, for example Chicago"`
-	Country    string `json:"country,omitempty" jsonschema:"two-letter country code, for example US"`
-	Keyword    string `json:"keyword,omitempty" jsonschema:"artist, team, venue or event words"`
-	CategoryID string `json:"category_id,omitempty" jsonschema:"category ID from list_categories"`
-	StartDate  string `json:"start_date,omitempty" jsonschema:"first event-local date, YYYY-MM-DD, default today in UTC"`
-	EndDate    string `json:"end_date,omitempty" jsonschema:"last event-local date, YYYY-MM-DD, default 90 days after start_date, at most 366 days after it"`
-	Sort       string `json:"sort,omitempty" jsonschema:"date_asc (default), date_desc, or name_asc"`
-	Limit      *int   `json:"limit,omitempty" jsonschema:"results per page, 1 to 100, default 20"`
-	Area       string `json:"area,omitempty" jsonschema:"metro to include the city's nearby cities, or city (default) for the city only"`
-	Fold       string `json:"fold,omitempty" jsonschema:"run to list each run of same-named listings at one venue once; omit for every listing"`
-	Cursor     string `json:"cursor,omitempty" jsonschema:"next_cursor from the previous page; repeat the same other arguments"`
+	City       string  `json:"city,omitempty" jsonschema:"city name, for example Chicago"`
+	Country    string  `json:"country,omitempty" jsonschema:"two-letter country code, for example US"`
+	Keyword    string  `json:"keyword,omitempty" jsonschema:"artist, team, venue or event words"`
+	VenueID    *string `json:"venue_id,omitempty" jsonschema:"only events at this venue in the date range: a venue ID from an event's venues, find_venues or venue_profile; no city is needed"`
+	CategoryID string  `json:"category_id,omitempty" jsonschema:"category ID from list_categories"`
+	StartDate  string  `json:"start_date,omitempty" jsonschema:"first event-local date, YYYY-MM-DD, default today in UTC"`
+	EndDate    string  `json:"end_date,omitempty" jsonschema:"last event-local date, YYYY-MM-DD, default 90 days after start_date, at most 366 days after it"`
+	Sort       string  `json:"sort,omitempty" jsonschema:"date_asc (default), date_desc, or name_asc"`
+	Limit      *int    `json:"limit,omitempty" jsonschema:"results per page, 1 to 100, default 20"`
+	Area       string  `json:"area,omitempty" jsonschema:"metro to include the city's nearby cities, or city (default) for the city only"`
+	Fold       string  `json:"fold,omitempty" jsonschema:"run to list each run of same-named listings at one venue once; omit for every listing"`
+	Cursor     string  `json:"cursor,omitempty" jsonschema:"next_cursor from the previous page; repeat the same other arguments"`
 }
 
 // values renders the input as Discover query parameters, so ParseQuery
@@ -205,7 +229,19 @@ func (in findInput) values() url.Values {
 	if in.Limit != nil {
 		v.Set("limit", strconv.Itoa(*in.Limit))
 	}
+	// A sent venue_id is always passed on, so an empty one is rejected by
+	// validation rather than silently searching every venue.
+	if in.VenueID != nil {
+		v.Set("venue_id", strings.TrimSpace(*in.VenueID))
+		if v.Get("venue_id") == "" {
+			v.Set("venue_id", "-")
+		}
+	}
 	return v
+}
+
+type venueInput struct {
+	VenueID string `json:"venue_id" jsonschema:"venue ID from an event's venues, or from find_venues"`
 }
 
 type detailsInput struct {

@@ -291,13 +291,18 @@ templ EventSectionContent(page EventPage) {
 					<h3>Featuring</h3>
 					<p>{ featuringLabel(page.Detail.Item) }</p>
 				}
-				if eventPlace(page.Detail.Item).Address != "" {
+				if eventPlace(page.Detail.Item).Address != "" || page.StoredVenue {
 					<h3>Venue</h3>
 					<p>{ venueLabel(page.Detail.Item) }</p>
-					<a href={ templ.SafeURL(mapsURL(page.Detail.Item)) } class="text-link venue-map-link" data-maps-query={ mapsQuery(page.Detail.Item) }>
-						@layouts.Icon("location")
-						<span>{ eventPlace(page.Detail.Item).Address } { eventPlace(page.Detail.Item).PostalCode }<span class="sr-only"> (open in Maps)</span></span>
-					</a>
+					if eventPlace(page.Detail.Item).Address != "" {
+						<a href={ templ.SafeURL(mapsURL(page.Detail.Item)) } class="text-link venue-map-link" data-maps-query={ mapsQuery(page.Detail.Item) }>
+							@layouts.Icon("location")
+							<span>{ eventPlace(page.Detail.Item).Address } { eventPlace(page.Detail.Item).PostalCode }<span class="sr-only"> (open in Maps)</span></span>
+						</a>
+					}
+					if page.StoredVenue {
+						<a href={ templ.URL(VenueURL(page.Detail.Item.Venues[0].ID)) } class="text-link venue-profile-link">What plays here and typical prices</a>
+					}
 				}
 				if page.Detail.Item.PleaseNote != "" {
 					<h3>Before you go</h3>

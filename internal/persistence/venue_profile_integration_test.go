@@ -1,0 +1,137 @@
+package persistence
+
+import (
+	"encoding/json"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/rs/zerolog"
+	"github.com/sonastea/ticketopia/internal/accounts"
+	"github.com/sonastea/ticketopia/internal/discovery"
+	"github.com/sonastea/ticketopia/internal/kv"
+	"github.com/sonastea/ticketopia/internal/models"
+)
+
+// A venue profile reads only stored listings at that venue: upcoming shows
+// folded by name and soonest first (cancelled and add-ons left out), genres
+// counted once per listing in the window, and each listing's first-observed
+// price, not a later refresh.
+func TestMariaDBVenueProfile(t *testing.T) {
+	f := newMaria(t)
+	f.migrate(t)
+	p := f.open(t)
+	auth := accounts.New(p.Accounts(), accountProviderFixture{})
+	owner, _ := loginAccount(t, auth, "venue-profile-owner")
+	now := time.Now().UTC()
+	const venue = "ticketmaster:ProfileHall"
+	execSQL(t, p.db, `INSERT INTO venues (venue_id,snapshot,first_seen,last_seen) VALUES (?,?,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))`, venue,
+		`{"id":"ticketmaster:ProfileHall","name":"Profile Hall","timezone":"America/Los_Angeles","city":"Los Angeles","country_code":"US"}`)
+	genre := func(id, name string) []models.Classification {
+		return []models.Classification{{Primary: true, Segment: &models.NamedID{ID: "music", Name: "Music"}, Genre: &models.NamedID{ID: id, Name: name}}}
+	}
+	listing := func(id, name string, start time.Time, status string, classes []models.Classification, firstPrice, laterPrice string) {
+		t.Helper()
+		d := savedDetail(id)
+		date := start.Format(time.DateOnly)
+		d.Item.Name, d.Item.Status, d.Item.Classifications = name, status, classes
+		d.Item.Start.DateTime, d.Item.Start.LocalDate = &start, &date
+		d.Item.Venues = []models.Venue{{ID: venue, Place: models.Place{Name: "Profile Hall"}}}
+		if _, _, err := p.Saved().Save(t.Context(), owner.ID, d); err != nil {
+			t.Fatal(err)
+		}
+		execSQL(t, p.db, `INSERT IGNORE INTO event_search_facets (event_id,kind,value) VALUES (?,'venue',?)`, d.Item.ID, venue)
+		execSQL(t, p.db, `UPDATE event_snapshots SET data_as_of=UTC_TIMESTAMP(6) WHERE event_id=?`, d.Item.ID)
+		// Replace whatever saving observed with the observations under test.
+		db := f.runtime.Database
+		execSQL(t, f.admin, `DELETE FROM `+db+`.event_observations WHERE event_id=?`, d.Item.ID)
+		execSQL(t, f.admin, `DELETE FROM `+db+`.event_history_state WHERE event_id=?`, d.Item.ID)
+		if firstPrice == "" {
+			return
+		}
+		observe := func(at time.Time, price string) {
+			e := d.Item
+			e.PriceRanges = []models.PriceRange{{Currency: "USD", Min: &price}}
+			data, _ := json.Marshal(e)
+			execSQL(t, p.db, `INSERT INTO event_observations (event_id,observed_at,snapshot,changes) VALUES (?,?,?,'[]')`, d.Item.ID, at, string(data))
+		}
+		first := now.Add(-40 * 24 * time.Hour)
+		observe(first, firstPrice)
+		observe(now.Add(-time.Hour), laterPrice)
+		data, _ := json.Marshal(d.Item)
+		execSQL(t, p.db, `INSERT INTO event_history_state (event_id,first_seen,last_seen,snapshot) VALUES (?,?,?,?)`, d.Item.ID, first, now.Add(-time.Hour), string(data))
+	}
+	rock, jazz := genre("rock", "Rock"), genre("jazz", "Jazz")
+	day := 24 * time.Hour
+	// Upcoming: a three-night run, a single show, a cancelled show, an add-on.
+	listing("VPRun1", "Long Run", now.Add(3*day), "onsale", rock, "30.00", "90.00")
+	listing("VPRun2", "Long Run", now.Add(2*day), "onsale", rock, "30.00", "90.00")
+	listing("VPRun3", "Long Run", now.Add(4*day), "onsale", rock, "30.00", "90.00")
+	listing("VPSolo", "Solo Night", now.Add(day), "onsale", jazz, "50.00", "50.00")
+	listing("VPGone", "Called Off", now.Add(day/2), "cancelled", jazz, "", "")
+	listing("VPAddOn", "Parking Pass", now.Add(day), "onsale", []models.Classification{{Primary: true, Type: &models.NamedID{ID: models.UpsellType}}}, "", "")
+	execSQL(t, p.db, `INSERT IGNORE INTO event_search_facets (event_id,kind,value) VALUES ('ticketmaster:VPAddOn','type',?)`, models.UpsellType)
+	// An unannounced date never counts; an accented title is a different show.
+	listing("VPTBA", "Maybe Someday", now.Add(5*day), "onsale", rock, "15.00", "15.00")
+	execSQL(t, p.db, `UPDATE events SET date_tba=TRUE WHERE event_id='ticketmaster:VPTBA'`)
+	listing("VPCafe", "Cafe Night", now.Add(6*day), "onsale", jazz, "", "")
+	listing("VPCafeAccent", "Café Night", now.Add(7*day), "onsale", jazz, "", "")
+	// The accented show's stored data is old: it is last-known.
+	execSQL(t, p.db, `UPDATE event_snapshots SET data_as_of=UTC_TIMESTAMP(6)-INTERVAL 30 DAY WHERE event_id='ticketmaster:VPCafeAccent'`)
+	// Past: within the year, one beyond it, and one at another venue.
+	listing("VPPast1", "Old Favourite", now.Add(-30*day), "onsale", rock, "20.00", "20.00")
+	listing("VPPast2", "Quiet Evening", now.Add(-60*day), "onsale", nil, "", "")
+	listing("VPAncient", "Long Ago", now.Add(-400*day), "onsale", jazz, "99.00", "99.00")
+	other := savedDetail("VPElsewhere")
+	if _, _, err := p.Saved().Save(t.Context(), owner.ID, other); err != nil {
+		t.Fatal(err)
+	}
+
+	cache := kv.NewMemory()
+	t.Cleanup(func() { _ = cache.Close() })
+	svc := discovery.New(t.Context(), cache, zerolog.Nop(), discovery.Config{Catalog: p.Discovery(), FreshFor: 24 * time.Hour})
+	profile, err := svc.VenueProfile(t.Context(), venue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if profile.Venue.Name != "Profile Hall" || profile.Venue.ID != venue {
+		t.Fatalf("venue: %+v", profile.Venue)
+	}
+	names := []string{}
+	for _, s := range profile.Upcoming {
+		names = append(names, s.Event.Name)
+	}
+	if len(profile.Upcoming) != 4 || names[0] != "Solo Night" || names[1] != "Long Run" || names[2] != "Cafe Night" || names[3] != "Café Night" ||
+		profile.Upcoming[1].Dates != 3 || profile.Upcoming[1].Event.ID != "ticketmaster:VPRun2" || profile.UpcomingMore {
+		t.Fatalf("upcoming: %v %+v", names, profile.Upcoming)
+	}
+	for _, s := range profile.Upcoming {
+		if s.Event.Meta == nil || s.Event.Meta.Stale != (s.Event.ID == "ticketmaster:VPCafeAccent") {
+			t.Fatalf("freshness of %s: %+v", s.Event.ID, s.Event.Meta)
+		}
+	}
+	// Window: 3 run nights + solo + cancelled + 2 cafés + 2 past = 9; the
+	// unannounced date, add-ons, the year-old show and other venues never count.
+	g := profile.Genres
+	if g.Listings != 9 || len(g.Items) != 2 || g.Items[0].Name != "Jazz" || g.Items[0].Count != 4 || g.Items[1].Name != "Rock" || g.Items[1].Count != 4 || g.Unknown != 1 || g.From == nil || g.Capped {
+		t.Fatalf("genres: %+v", g)
+	}
+	// First-seen prices: 30, 30, 30, 50, 20 (never the later 90s); the
+	// cancelled and unobserved listings are missing.
+	pr := profile.Prices
+	if !pr.Enough || pr.Currency != "USD" || *pr.Median != "30.00" || *pr.Low != "20.00" || *pr.High != "50.00" || pr.Priced != 5 || pr.Missing != 4 {
+		t.Fatalf("prices: %+v", pr)
+	}
+	if _, err := svc.VenueProfile(t.Context(), "ticketmaster:NoSuchHall"); !errors.Is(err, discovery.ErrVenueNotFound) {
+		t.Fatalf("unknown venue: %v", err)
+	}
+	// A venue stored only because someone followed it has no listings, so it
+	// has no public profile and no link.
+	execSQL(t, p.db, `INSERT INTO venues (venue_id,snapshot,first_seen,last_seen) VALUES ('ticketmaster:FollowedOnly','{"name":"Followed Only"}',UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))`)
+	if _, err := svc.VenueProfile(t.Context(), "ticketmaster:FollowedOnly"); !errors.Is(err, discovery.ErrVenueNotFound) {
+		t.Fatalf("followed-only venue: %v", err)
+	}
+	if svc.VenueStored(t.Context(), "ticketmaster:FollowedOnly") || !svc.VenueStored(t.Context(), venue) {
+		t.Fatal("VenueStored must require a stored listing")
+	}
+}

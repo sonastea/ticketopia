@@ -56,9 +56,9 @@ than in editors, and those apps connect only through OAuth. See the
 From [event communities](event-communities.md#small-goals-one-at-a-time).
 
 - [ ] [Community list revamp](../design/community-list-revamp.md): phased plan
-  to make participation feel alive. Phases 0–3 shipped (open questions, Same
-  question, reasons on cards, live replies); Helpful acknowledgments and venue
-  tips remain.
+  to make participation feel alive. Phases 0–5 shipped (open questions, Same
+  question, reasons on cards, live replies, Helpful updates, event-phase prompts
+  and venue tips); optional Phase 6 waits for pilot evidence.
 - [ ] Going/Went records with visibility controls, distinct from Interested and
   never implying verified attendance.
 - [ ] Post-event Went prompts and structured reflections in the same discussions.
@@ -69,6 +69,8 @@ From [event communities](event-communities.md#small-goals-one-at-a-time).
   return-visit experiment.
 - [ ] [Venue and price insights](../ideas/venue-insights-and-discovery.md) from
   dated event history, with the documented caveats about partial observations.
+  The first [venue profile](../venue-profiles.md) is implemented; check once
+  someone uses it to find a show or venue in the pilot.
 
 ## Out of scope
 

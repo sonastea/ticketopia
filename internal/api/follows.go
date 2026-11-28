@@ -208,7 +208,29 @@ func followPageQueries(values url.Values) (url.Values, url.Values, error) {
 	search.Set("kind", kind)
 	return search, collection, nil
 }
+
+// venueReturn accepts a venue page path, one valid venue ID and no query or
+// fragment, rebuilt from the validated ID so nothing else passes through.
+func venueReturn(raw string) (string, bool) {
+	if len(raw) > 1024 || strings.ContainsAny(raw, "\\\r\n\x00") {
+		return "", false
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.IsAbs() || u.Host != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
+		return "", false
+	}
+	id, ok := strings.CutPrefix(u.Path, "/venues/")
+	if !ok || id == "" || strings.Contains(id, "/") || follows.Validate("venue", id) != nil {
+		return "", false
+	}
+	return "/venues/" + url.PathEscape(id), true
+}
+
 func safeFollowReturn(raw string) string {
+	// A venue page's Follow returns to the venue page.
+	if venue, ok := venueReturn(raw); ok {
+		return venue
+	}
 	u, err := url.Parse(raw)
 	if err != nil || len(raw) > 4096 || strings.ContainsAny(raw, "\\\r\n\x00") || u.IsAbs() || u.Host != "" || u.Path != "/follows" || u.RawPath != "" || u.Fragment != "" {
 		return "/follows"

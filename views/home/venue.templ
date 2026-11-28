@@ -1,0 +1,108 @@
+package home
+
+import "fmt"
+import "github.com/sonastea/ticketopia/views/layouts"
+import "github.com/sonastea/ticketopia/views/components/button"
+
+templ Venue(p VenuePage) {
+	if p.Error!="" {
+		@layouts.App("discover", "Venue unavailable") {
+			@layouts.ErrorPage("Venue unavailable", p.Error, "Venue pages describe the listings Ticketopia has stored.") {
+				@button.Button(button.Props{Href: "/", Class: "action"}) {
+					Find events
+				}
+			}
+		}
+	} else {
+		@layouts.App("discover", p.Profile.Venue.Name) {
+			<main id="main" class="destination-page venue-page">
+				<header class="venue-header">
+					<p class="venue-kind">Venue</p>
+					<h1>{ p.Profile.Venue.Name }</h1>
+					if a:=venueAddress(p.Profile.Venue); a!="" {
+						<p class="venue-address">{ a }</p>
+					}
+					@venueFollowControl(p)
+				</header>
+				<section class="venue-section" aria-labelledby="venue-upcoming">
+					<h2 id="venue-upcoming">Coming up</h2>
+					if len(p.Profile.Upcoming)==0 {
+						<p>No upcoming listings are stored for this venue.</p>
+					} else {
+						<ol class="venue-shows" role="list">
+							for _,s:=range p.Profile.Upcoming {
+								<li class="venue-show">
+									<a href={ templ.URL(venueEventURL(s.Event.ID)) } class="text-link venue-show-name">{ s.Event.Name }</a>
+									<span class="venue-show-date">{ startLabel(s.Event.Start) }</span>
+									if s.Event.Meta!=nil && s.Event.Meta.Stale {
+										<span class="venue-show-stale">Last-known listing; check it's still on sale</span>
+									}
+									if d:=venueDates(s.Dates); d!="" {
+										<span class="venue-show-dates">{ d }</span>
+									}
+								</li>
+							}
+						</ol>
+					}
+					<a href={ templ.URL(venueDiscoverURL(p.Profile.Venue.ID, layouts.Now(ctx))) } class="text-link venue-more">Browse this venue in Discover</a>
+				</section>
+				<section class="venue-section" aria-labelledby="venue-genres">
+					<h2 id="venue-genres">What plays here</h2>
+					<p class="field-note">{ venueSample(p.Profile.Genres) } Ticketmaster may list only part of a venue's programme.</p>
+					if len(p.Profile.Genres.Items)>0 {
+						<ul class="venue-genres" role="list">
+							for _,g:=range p.Profile.Genres.Items {
+								<li class="venue-genre">
+									<span class="venue-genre-name">{ g.Name }</span>
+									<span class="venue-genre-count">{ fmt.Sprint(g.Count) }</span>
+									<span class="venue-genre-bar" aria-hidden="true"><span style={ templ.SafeCSS("inline-size: " + venueShare(g.Count, p.Profile.Genres.Listings)) }></span></span>
+								</li>
+							}
+						</ul>
+					}
+					if p.Profile.Genres.Other>0 || p.Profile.Genres.Unknown>0 {
+						<p class="field-note">
+							if p.Profile.Genres.Other>0 {
+								{ fmt.Sprintf("%d in other genres. ", p.Profile.Genres.Other) }
+							}
+							if p.Profile.Genres.Unknown>0 {
+								{ fmt.Sprintf("%d without a listed genre.", p.Profile.Genres.Unknown) }
+							}
+						</p>
+					}
+				</section>
+				<section class="venue-section" aria-labelledby="venue-prices">
+					<h2 id="venue-prices">Typical advertised entry price</h2>
+					if p.Profile.Prices.Enough {
+						<p class="venue-price"><span class="venue-price-value">{ venuePrice(p.Profile.Prices, p.Profile.Prices.Median) }</span> <span class="venue-price-label">median of each listing's lowest advertised price</span></p>
+						<p>{ "Listings ranged from " + venuePrice(p.Profile.Prices, p.Profile.Prices.Low) + " to " + venuePrice(p.Profile.Prices, p.Profile.Prices.High) + "." }</p>
+						<p class="field-note">{ venuePriceSample(p.Profile.Prices, p.Profile.Genres) } These are advertised listing prices from when Ticketopia first saw each listing, not checkout totals or available tickets.</p>
+					} else {
+						<p>{ fmt.Sprintf("Not enough priced listings yet: %d of the %d needed.", p.Profile.Prices.Priced, minVenuePrices) }</p>
+						<p class="field-note">Advertised prices are summarized once enough listings here have one.</p>
+					}
+				</section>
+			</main>
+		}
+	}
+}
+
+templ venueFollowControl(p VenuePage) {
+	if p.Follow.Enabled {
+		if !p.Follow.SignedIn {
+			<a href={ templ.URL(signInURL(p.URL)) } class="text-link venue-follow-signin">Sign in to follow this venue</a>
+		} else if p.Follow.Error!="" {
+			<p class="field-note" role="status">{ p.Follow.Error }</p>
+		} else {
+			<form method="post" action={ templ.URL(followAction(p.Profile.Venue)) } class="venue-follow">
+				<input type="hidden" name="csrf_token" value={ p.Follow.CSRF }/>
+				<input type="hidden" name="return_to" value={ VenueURL(p.Profile.Venue.ID) }/>
+				<input type="hidden" name="action" value={ followVerb(p.Follow.Followed) }/>
+				@button.Button(button.Props{Type: button.TypeSubmit, Variant: button.VariantOutline, Class: "action action-secondary", Attributes: templ.Attributes{"aria-label": followLabel(p.Follow.Followed) + " " + p.Profile.Venue.Name}}) {
+					{ followLabel(p.Follow.Followed) }
+				}
+			</form>
+			<p class="field-note">Followed venues shape your Radar. Follows are private.</p>
+		}
+	}
+}

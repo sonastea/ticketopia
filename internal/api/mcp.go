@@ -67,7 +67,7 @@ func (a *api) mcpRoutes(e *echo.Echo) {
 	}
 	metrics := appmcp.NewMetrics()
 	go metrics.Run(a.runCtx, a.logger, time.Minute)
-	deps := appmcp.Deps{Events: a.events, Details: interestDetails{a}, Now: a.clock, Logger: a.logger, Describe: describeForAgents, Metrics: metrics,
+	deps := appmcp.Deps{Events: a.events, Details: interestDetails{a}, Venues: a.events, Now: a.clock, Logger: a.logger, Describe: describeForAgents, Metrics: metrics,
 		DescribePrivate: func(err error) string { _, _, detail, _ := accountError(err); return detail }}
 	// Happening Now is public and needs no accounts, as on the web.
 	if a.liveActivity != nil {

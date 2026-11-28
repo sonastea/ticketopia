@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+### 2026-11-28 — Venue profiles, contract v1.35.0
+
+- `GET /api/v1/venues/{venue_id}/profile` returns a public `VenueProfile`:
+  upcoming shows, genre mix and first-observed advertised prices, from stored
+  listings only. Adds the `venue_not_found` problem code. See
+  [venue profiles](../venue-profiles.md).
+
 ### 2026-11-28 — Helpful updates in the inbox, contract v1.34.0
 
 - `DiscussionNotification` adds `kind` (`replies` or `helpful`), `helpful_count`,
@@ -81,15 +88,3 @@
   `notification_not_found` ("This notification couldn't be found.") instead of
   `post_not_found`, and a malformed ID names `notification_id` in `fields`.
   Add the `NotificationNotFound` response and problem code.
-
-### 2026-11-14 — Event community and profile activity reads, contract v1.25.0
-
-- Add `GET /api/v1/events/{event_id}/community` (`EventCommunity`): public
-  interest, recommendation and discussion totals plus a separate `viewer`
-  object (null when anonymous) with the caller's own save, interest and
-  recommendation state.
-- Add `GET /api/v1/users/{user_id}/activity` (`ProfileActivityList`): one
-  person's visible posts, active recommendations and public interest, newest
-  first, with account-bound cursors.
-- Add problem code `community_activity_unavailable`. See
-  [community activity from other clients](../accounts.md#community-activity-from-other-clients).

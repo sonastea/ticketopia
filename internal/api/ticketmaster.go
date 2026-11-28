@@ -389,6 +389,9 @@ func errorMessage(err error) (int, string) {
 	if errors.As(err, &invalid) {
 		return http.StatusBadRequest, invalid.Error()
 	}
+	if errors.Is(err, discovery.ErrVenueNotFound) {
+		return http.StatusNotFound, "This venue isn't in Ticketopia's listings yet. Find it from one of its events."
+	}
 	if errors.Is(err, discovery.ErrNotFound) {
 		return http.StatusNotFound, "This event is no longer available. Try another search."
 	}
@@ -432,6 +435,8 @@ func problem(c echo.Context, err error) error {
 	if errors.As(err, &invalid) {
 		code = "invalid_query"
 		fields = map[string]string{invalid.Field: invalid.Message}
+	} else if errors.Is(err, discovery.ErrVenueNotFound) {
+		code = "venue_not_found"
 	} else if errors.Is(err, discovery.ErrNotFound) {
 		code = "event_not_found"
 	} else if errors.Is(err, calendar.ErrNoDate) {

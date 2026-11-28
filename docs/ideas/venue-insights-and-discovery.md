@@ -1,6 +1,8 @@
 # Venue insights and discovery games
 
-Status: Exploration, not a committed feature set. The first goal is
+Status: Exploration, not a committed feature set. The first venue profile
+(genre mix, upcoming shows, median first-observed advertised minimum) is
+implemented: see [venue profiles](../venue-profiles.md). The first goal is
 [personal radar and reminders](../goals/personal-radar.md). Historical event data
 can support either an analytical tool or a more playful discovery experience.
 

@@ -212,6 +212,9 @@ func (a *api) eventPageHandler(c echo.Context) error {
 		if err == nil {
 			page.Saves = a.saveView(c, []string{id})
 			page.Interests = a.interestView(c, []string{id})
+			if page.Section == "overview" && len(page.Detail.Item.Venues) > 0 {
+				page.StoredVenue = a.events.VenueStored(c.Request().Context(), page.Detail.Item.Venues[0].ID)
+			}
 			page.Recommendations.Enabled = a.recommendationsEnabled()
 			if page.Section == "community" {
 				a.loadEventCommunity(c, &page)

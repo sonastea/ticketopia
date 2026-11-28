@@ -75,7 +75,7 @@ func privateServer(t *testing.T, f *fakeAccount) *httptest.Server {
 
 func privateServerWith(t *testing.T, f *fakeAccount, metrics *Metrics) *httptest.Server {
 	t.Helper()
-	handler := Handler(Deps{Events: &f.events, Details: &f.events, Saved: f, Reminders: fakeReminders{f}, Metrics: metrics,
+	handler := Handler(Deps{Events: &f.events, Details: &f.events, Venues: fakeVenues{}, Saved: f, Reminders: fakeReminders{f}, Metrics: metrics,
 		Radar: fakeRadar{f}, Follows: fakeFollows{f}, Catalog: fakeCatalog{f}, Interests: fakeInterests{f}, Accounts: fakeAccounts{f},
 		EventCommunity: fakeCommunity{f}, ProfileActivity: fakeCommunity{f}, EventRecommendations: fakeCommunity{f}, InterestedPeople: fakeCommunity{f}, Discussions: fakeCommunity{f}, CommunityRecommendations: fakeCommunity{f}, Profiles: fakeCommunity{f}, LiveActivity: fakeCommunity{f}, FollowedDiscussions: fakeFollowed{f},
 		Recommendations: fakeRecommendations{f}, Drafts: fakeDrafts{f}, Helpful: fakeCommunity{f}, SameQuestion: fakeCommunity{f}, OpenQuestions: fakeCommunity{f}, DraftsURL: "https://events.example/me/drafts", PublishLimit: f.limiter, Logger: f.logger, AgentPosts: fakeAgentPosts{f},
@@ -241,7 +241,7 @@ func TestReadOnlyTokensCannotWrite(t *testing.T) {
 // it must name exactly the registered signed-in tools and their writes.
 func TestSignedInToolsMatchRegistration(t *testing.T) {
 	reply := rpc(t, privateServer(t, &fakeAccount{}).URL, "", "tools/list", map[string]any{})
-	public := map[string]bool{"find_events": true, "list_categories": true, "event_details": true, "event_community": true, "profile_activity": true,
+	public := map[string]bool{"find_events": true, "list_categories": true, "event_details": true, "venue_profile": true, "event_community": true, "profile_activity": true,
 		"event_recommendations": true, "event_interested_people": true, "event_discussions": true, "discussion_thread": true, "community_recommendations": true, "community_discussions": true, "open_questions": true, "user_profile": true, "happening_now": true}
 	listed := 0
 	for _, tool := range reply.Result.Tools {

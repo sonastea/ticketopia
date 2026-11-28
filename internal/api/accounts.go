@@ -153,6 +153,12 @@ func safeAuthReturn(raw string) string {
 	if strings.HasPrefix(raw, "/users/") {
 		return safeProfileReturn(raw)
 	}
+	if strings.HasPrefix(raw, "/venues/") {
+		if venue, ok := venueReturn(raw); ok {
+			return venue
+		}
+		return "/me"
+	}
 	if len(raw) > 4096 || strings.ContainsAny(raw, "\\\r\n\x00") {
 		return "/me"
 	}

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 2026-11-28 — Venue profiles
+
+- `/venues/{venue_id}` shows a venue's next shows (one per name), what plays
+  there over the past year, and the median of each show's lowest advertised
+  price when first observed, with sample sizes and caveats. Event pages link
+  to it when the venue is stored. See [venue profiles](../venue-profiles.md).
+
 ### 2026-11-27 — Scheduled metro areas and a local-day horizon
 
 - `EVENT_HISTORY_CITIES` entries accept `"area":"metro"`: the city is collected

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Ticketopia API
-  version: 1.34.0
+  version: 1.35.0
   license:
     name: MIT
     identifier: MIT
@@ -482,6 +482,33 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '404':
           description: Unknown event identity.
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PublicErrorCacheControl'}
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/venues/{venue_id}/profile:
+    get:
+      operationId: getVenueProfile
+      summary: Read a venue's profile from stored listings
+      description: 'Public and MariaDB-only: no provider request, accounts or private data. The venue, its next shows (one per name, soonest first, cancelled listings and ticket add-ons left out), and for listings dated in the past year and upcoming, a primary-genre mix and a summary of each listing''s lowest advertised price when first observed. All figures describe observed Ticketmaster listings, which may be only part of a venue''s programme; prices are advertised listing prices, not checkout totals. Unknown venues (never seen in a stored listing) are 404 venue_not_found. No query parameters.'
+      parameters:
+        - {$ref: '#/components/parameters/IfNoneMatch'}
+        - {name: venue_id, in: path, required: true, schema: {$ref: '#/components/schemas/ResourceID'}}
+      responses:
+        '200':
+          description: The venue profile.
+          headers:
+            ETag: {$ref: '#/components/headers/PublicETag'}
+            Cache-Control: {$ref: '#/components/headers/EventCacheControl'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VenueProfile'}
+        '304': {$ref: '#/components/responses/PublicNotModified'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404':
+          description: No stored listing names this venue (code venue_not_found).
           headers:
             Cache-Control: {$ref: '#/components/headers/PublicErrorCacheControl'}
           content:
@@ -3390,6 +3417,61 @@ components:
             status: {type: string, enum: [complete, partial, stale, not_collected]}
             collected_days: {type: integer, minimum: 0, description: 'Dates with complete collection evidence, including older evidence.'}
             total_days: {type: integer, minimum: 1}
+    VenueProfile:
+      type: object
+      additionalProperties: false
+      required: [venue, upcoming, upcoming_more, genres, prices]
+      properties:
+        venue: {$ref: '#/components/schemas/FollowTarget'}
+        upcoming:
+          type: array
+          maxItems: 10
+          description: 'Next shows, one per exact name, soonest by local date and time; listings with an unannounced date and cancelled listings are left out. Each event carries meta; meta.stale marks a last-known listing that may no longer be on sale.'
+          items:
+            type: object
+            additionalProperties: false
+            required: [event, dates]
+            properties:
+              event: {$ref: '#/components/schemas/Event'}
+              dates: {type: integer, minimum: 1, description: Upcoming listings sharing this name at the venue.}
+        upcoming_more: {type: boolean, description: 'More show names follow; search events with venue_id for all.'}
+        genres:
+          type: object
+          additionalProperties: false
+          required: [listings, from, to, items, other, unknown, capped]
+          description: Listings dated in the past year and upcoming (up to 2000, newest first), each counted once by primary genre.
+          properties:
+            listings: {type: integer, minimum: 0}
+            from: {type: [string, 'null'], format: date, description: Earliest counted local date.}
+            to: {type: [string, 'null'], format: date, description: Latest counted local date.}
+            items:
+              type: array
+              maxItems: 6
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, name, count]
+                properties:
+                  id: {type: string}
+                  name: {type: string}
+                  count: {type: integer, minimum: 1}
+            other: {type: integer, minimum: 0, description: Listings in genres beyond items.}
+            unknown: {type: integer, minimum: 0, description: Listings without a primary genre (or Undefined).}
+            capped: {type: boolean, description: 'The window held more than 2000 listings; the newest 2000 are summarized, from from to to.'}
+        prices:
+          type: object
+          additionalProperties: false
+          required: [median, low, high, priced, missing, other_currency, enough]
+          description: Each listing's lowest advertised price when first observed by collection, in the most common currency. median, low and high are set only when enough (at least 5 priced listings).
+          properties:
+            currency: {type: string}
+            median: {type: [string, 'null'], description: Decimal amount with two places.}
+            low: {type: [string, 'null']}
+            high: {type: [string, 'null']}
+            priced: {type: integer, minimum: 0}
+            missing: {type: integer, minimum: 0, description: 'Listings with no advertised price when first seen, or never observed by collection.'}
+            other_currency: {type: integer, minimum: 0}
+            enough: {type: boolean}
     EventHistory:
       type: object
       required: [first_seen, last_seen, last_changed, changes, next_before]
@@ -3571,6 +3653,6 @@ components:
         code:
           type: string
           description: Stable machine-readable cause. `provider_unavailable` means the event provider could not answer; `temporarily_unavailable` means Ticketopia itself is busy (for example its database did not answer in time) and should be retried after `Retry-After`.
-          enum: [invalid_query, event_not_found, event_not_saved, date_not_announced, provider_unavailable, temporarily_unavailable, invalid_input, unauthenticated, csrf_failed, insufficient_scope, token_cannot_publish, browser_session_required, publish_limited, recommendation_is_personal, invalid_sign_in, account_not_found, rate_limited, credential_limit, accounts_disabled, accounts_unavailable, saved_events_unavailable, reminder_not_found, reminders_unavailable, event_interests_unavailable, event_recommendations_unavailable, draft_not_found, draft_limit, drafts_unavailable, recommendation_changed, follow_not_found, follows_unavailable, radar_changed, radar_unavailable, post_not_found, idempotency_conflict, discussions_unavailable, notification_not_found, community_activity_unavailable, moderation_record_not_found, moderation_unavailable, moderator_access_required, review_changed, route_not_found, method_not_allowed, activity_unavailable, settings_changed, invalid_preferences, precondition_required, precondition_failed]
+          enum: [invalid_query, event_not_found, venue_not_found, event_not_saved, date_not_announced, provider_unavailable, temporarily_unavailable, invalid_input, unauthenticated, csrf_failed, insufficient_scope, token_cannot_publish, browser_session_required, publish_limited, recommendation_is_personal, invalid_sign_in, account_not_found, rate_limited, credential_limit, accounts_disabled, accounts_unavailable, saved_events_unavailable, reminder_not_found, reminders_unavailable, event_interests_unavailable, event_recommendations_unavailable, draft_not_found, draft_limit, drafts_unavailable, recommendation_changed, follow_not_found, follows_unavailable, radar_changed, radar_unavailable, post_not_found, idempotency_conflict, discussions_unavailable, notification_not_found, community_activity_unavailable, moderation_record_not_found, moderation_unavailable, moderator_access_required, review_changed, route_not_found, method_not_allowed, activity_unavailable, settings_changed, invalid_preferences, precondition_required, precondition_failed]
         detail: {type: string}
         fields: {type: object, additionalProperties: {type: string}}
