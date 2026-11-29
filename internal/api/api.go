@@ -33,6 +33,7 @@ import (
 	"github.com/sonastea/ticketopia/internal/moderation"
 	"github.com/sonastea/ticketopia/internal/oauth"
 	"github.com/sonastea/ticketopia/internal/passport"
+	"github.com/sonastea/ticketopia/internal/picks"
 	"github.com/sonastea/ticketopia/internal/radar"
 	"github.com/sonastea/ticketopia/internal/recommendations"
 	"github.com/sonastea/ticketopia/internal/reminders"
@@ -63,6 +64,7 @@ type api struct {
 	follows           *follows.Service
 	radar             *radar.Service
 	passport          *passport.Service
+	picks             *picks.Service
 	interests         *interests.Service
 	recommendations   *recommendations.Service
 	drafts            *drafts.Service
@@ -276,6 +278,7 @@ func (a *api) Routes() *echo.Echo {
 	a.followRoutes(e)
 	a.radarRoutes(e)
 	a.passportRoutes(e)
+	a.pickRoutes(e)
 	a.interestRoutes(e)
 	a.recommendationRoutes(e)
 	a.draftRoutes(e)

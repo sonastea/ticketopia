@@ -649,6 +649,32 @@ spec:
 ---
 apiVersion: k8s.mariadb.com/v1alpha1
 kind: Grant
+metadata: {name: ticketopia-runtime-picks, namespace: ticketopia}
+spec:
+  mariaDbRef: {name: ticketopia-db}
+  privileges: [INSERT, UPDATE]
+  database: ticketopia
+  table: picks
+  username: ticketopia_runtime
+  host: "%"
+  grantOption: false
+  cleanupPolicy: Skip
+---
+apiVersion: k8s.mariadb.com/v1alpha1
+kind: Grant
+metadata: {name: ticketopia-runtime-pick-notifications, namespace: ticketopia}
+spec:
+  mariaDbRef: {name: ticketopia-db}
+  privileges: [INSERT, UPDATE]
+  database: ticketopia
+  table: pick_notifications
+  username: ticketopia_runtime
+  host: "%"
+  grantOption: false
+  cleanupPolicy: Skip
+---
+apiVersion: k8s.mariadb.com/v1alpha1
+kind: Grant
 metadata: {name: ticketopia-runtime-artist-providers, namespace: ticketopia}
 spec:
   mariaDbRef: {name: ticketopia-db}

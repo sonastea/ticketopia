@@ -22,6 +22,7 @@ func TestAccountNavigationFamiliesAndPermissions(t *testing.T) {
 		{"interests", "/me/interests", "Your events", "Interests"},
 		{"follows", "/follows", "Your events", "Artists & venues"},
 		{"passport", "/me/passport", "Your events", "Passport"},
+		{"picks", "/me/picks", "Your events", "Picks"},
 		{"drafts", "/me/drafts", "Updates", "Agent drafts"},
 		{"reminders", "/me/reminders", "Updates", "On-sale reminders"},
 		{"discussions", "/me/discussions", "Updates", "Followed discussions"},

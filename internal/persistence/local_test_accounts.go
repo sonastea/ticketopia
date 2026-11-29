@@ -26,6 +26,9 @@ var ErrLocalTestAudited = errors.New("a local test account has moderation or rol
 var localTestAccountTables = []string{
 	"live_recommendation_activity", "event_recommendations", "recommendation_activity",
 	"event_interests", "saved_events", "artist_follows", "venue_follows", "passport_goals",
+	// Picks back to these accounts' picks cascade; picks sent to them are
+	// withdrawn first. Pick notifications cascade from picks and accounts.
+	"picks",
 	"agent_drafts", "oauth_codes", "oauth_grants", "account_credentials", "account_identities",
 }
 
@@ -33,7 +36,8 @@ var localTestAccountTables = []string{
 // owns in one transaction: its posts with replies in their threads (even
 // other accounts'), Helpful marks, follows and notifications on them (Helpful
 // updates cascade from posts and accounts), and its
-// saves, interests, recommendations, reminders, follows, drafts, OAuth
+// saves, interests, recommendations, reminders, follows, next discovery,
+// picks (with picks back to them), drafts, OAuth
 // connections and credentials. It reports how many accounts it removed. Use
 // it only on a local database; it needs operator (migration) credentials.
 func (p *Pool) RemoveLocalTestAccounts(ctx context.Context) (int, error) {
@@ -70,8 +74,10 @@ func (p *Pool) RemoveLocalTestAccounts(ctx context.Context) (int, error) {
 		(SELECT COUNT(*) FROM moderation_reports WHERE reporter_id IN `+in+` OR post_id IN `+pin+`)+
 		(SELECT COUNT(*) FROM moderation_decisions WHERE moderator_id IN `+in+` OR post_id IN `+pin+`)+
 		(SELECT COUNT(*) FROM account_roles WHERE account_id IN `+in+`)+
-		(SELECT COUNT(*) FROM account_role_events WHERE account_id IN `+in+`)`,
-		concat(args, pargs, args, pargs, args, args)...).Scan(&audited); err != nil {
+		(SELECT COUNT(*) FROM account_role_events WHERE account_id IN `+in+`)+
+		(SELECT COUNT(*) FROM moderation_reports WHERE pick_id IN (SELECT pick_id FROM picks WHERE thread_id IN (SELECT thread_id FROM picks WHERE account_id IN `+in+`)))+
+		(SELECT COUNT(*) FROM moderation_decisions WHERE pick_id IN (SELECT pick_id FROM picks WHERE thread_id IN (SELECT thread_id FROM picks WHERE account_id IN `+in+`)))`,
+		concat(args, pargs, args, pargs, args, args, args, args)...).Scan(&audited); err != nil {
 		return 0, safeError("local test account removal", err)
 	}
 	if audited > 0 {
@@ -97,6 +103,9 @@ func (p *Pool) RemoveLocalTestAccounts(ctx context.Context) (int, error) {
 		{`DELETE FROM discussion_posts WHERE post_id IN ` + pin + ` ORDER BY created_at DESC, post_id DESC`, pargs},
 		{`DELETE j FROM reminder_jobs j JOIN event_reminders r ON r.reminder_id=j.reminder_id WHERE r.account_id IN ` + in, args},
 		{`DELETE FROM event_reminders WHERE account_id IN ` + in, args},
+		// A pick sent to a removed account is withdrawn, so losing its
+		// recipient never makes its link claimable again.
+		{`UPDATE picks SET revoked_at=COALESCE(revoked_at,UTC_TIMESTAMP(6)) WHERE recipient_id IN ` + in, args},
 	}
 	for _, table := range localTestAccountTables {
 		steps = append(steps, struct {

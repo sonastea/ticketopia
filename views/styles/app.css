@@ -3115,6 +3115,50 @@ html:has(.filter-sheet:modal) {
   .passport-level, .passport-level[data-level] { border-color: CanvasText; color: CanvasText; background: Canvas; }
 }
 
+/* Pick swaps: a show, who it's between, and the reason as a quotation. The
+   three reactions are full-size choices; the chosen one is marked by its
+   state, a heavier border and a word, never colour alone. */
+.pick-page { display: grid; gap: 1.5rem; }
+.pick-page > h1 { margin: 0; }
+.pick-card { display: grid; gap: .5rem; padding: 1.25rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.pick-card > * { margin: 0; }
+.pick-people { color: var(--muted); font-size: .875rem; font-weight: 650; }
+.pick-event { font-size: 1.25rem; }
+.pick-event a { display: inline-flex; align-items: center; min-block-size: 2.75rem; }
+.pick-reason { margin: .25rem 0 0; padding-block: .25rem; padding-inline: 1rem 0; border-inline-start: 3px solid var(--brand); font-size: 1.0625rem; }
+.pick-reason p { margin: 0; max-inline-size: 60ch; }
+.pick-reason footer { margin-block-start: .25rem; color: var(--muted); font-size: .875rem; }
+.pick-status { font-weight: 700; }
+.pick-reactions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .75rem; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.pick-reactions legend { margin-block-end: .5rem; padding: 0; font-weight: 700; }
+.pick-reaction { display: grid; gap: .125rem; align-content: center; min-block-size: 2.75rem; padding-block: .625rem; padding-inline: .875rem; border: 1px solid var(--control-line); border-radius: .5rem; background: var(--surface); color: var(--ink); font: inherit; text-align: start; cursor: pointer; transition-property: background-color, border-color, color; transition-duration: 160ms; transition-timing-function: var(--ease-out); }
+.pick-reaction-label { font-weight: 700; }
+.pick-reaction-help { color: var(--muted); font-size: .8125rem; }
+.pick-reaction[aria-pressed="true"] { border: 2px solid var(--brand); background: var(--brand-soft); color: var(--brand-dark); }
+.pick-reaction[aria-pressed="true"] .pick-reaction-label::after { content: " · your reaction"; font-weight: 600; }
+.pick-reaction:active { background: color-mix(in oklch, var(--brand-soft) 70%, var(--surface)); border-color: var(--brand-active); }
+@media (hover: hover) and (pointer: fine) {
+  .pick-reaction:hover { border-color: var(--brand); background: color-mix(in oklch, var(--brand-soft) 45%, var(--surface)); }
+}
+.pick-react, .pick-withdraw { display: grid; gap: .5rem; justify-items: start; }
+.pick-react { justify-items: stretch; }
+.pick-link { max-inline-size: 44rem; }
+.pick-link-input { inline-size: 100%; min-block-size: 2.75rem; padding-inline: .7rem; border: 1px solid var(--control-line); border-radius: .5rem; background: var(--surface); color: var(--ink); font: inherit; font-size: max(16px, 1rem); }
+.picks-list { list-style: none; margin: 0; padding: 0; }
+.pick-row { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; padding-block: .75rem; border-block-start: 1px solid var(--line); }
+.pick-row-title { flex: 1 1 14rem; display: inline-flex; align-items: center; min-block-size: 2.75rem; font-weight: 700; }
+.pick-row-people, .pick-row-status { color: var(--muted); font-size: .875rem; }
+.pick-row-status[data-status="reacted"] { color: var(--brand-dark); font-weight: 650; }
+.pick-row-action { display: inline-flex; align-items: center; min-block-size: 2.75rem; }
+.picks-boxes { margin-block-end: .5rem; }
+.picks-boxes a { min-inline-size: 2.75rem; justify-content: center; }
+/* Long labels wrap at narrow widths and large text rather than overflow. */
+.pick-page .action { max-inline-size: 100%; white-space: normal; text-align: center; }
+@media (forced-colors: active) {
+  .pick-reaction[aria-pressed="true"] { border-color: Highlight; }
+  .pick-reason { border-inline-start-color: CanvasText; }
+}
+
 .availability-label {
   display: inline-block;
   font-size: .8125rem;

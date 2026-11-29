@@ -61,3 +61,16 @@ func joinNames(names []string) string {
 	}
 	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
 }
+
+// pickUpdate says what happened to a pick: "Alex reacted to your pick:
+// Saved it" or "Alex sent you a pick back".
+func pickUpdate(n discussionfollows.Notification) string {
+	who := n.From
+	if who == "" {
+		who = "Someone"
+	}
+	if n.Kind == discussionfollows.KindPickBack {
+		return who + " sent you a pick back"
+	}
+	return who + " reacted to your pick: " + pickReaction(n.Reaction)
+}

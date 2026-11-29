@@ -27,13 +27,36 @@ var (
 
 const MaxText = 2000
 
+// Subjects are what a report or decision is about: a discussion post, or a
+// pick's reason (see the picks package).
+const (
+	SubjectPost = "post"
+	SubjectPick = "pick"
+)
+
+// PickSubject is a reported pick as moderators see it: its current reason
+// and sender, never its link or recipient.
+type PickSubject struct {
+	ID        string    `json:"id"`
+	EventID   string    `json:"event_id"`
+	EventName string    `json:"event_name"`
+	Reason    string    `json:"reason"`
+	SenderID  string    `json:"sender_id"`
+	CreatedAt time.Time `json:"created_at"`
+	Hidden    bool      `json:"hidden"`
+	Withdrawn bool      `json:"withdrawn"`
+}
+
 // Outcome is the affected author's allowlisted decision/appeal projection.
 type Outcome struct {
-	ID             string    `json:"id"`
-	PostID         string    `json:"post_id"`
+	ID string `json:"id"`
+	// Kind is SubjectPost or SubjectPick; a pick has PickID and no post or thread.
+	Kind           string    `json:"kind"`
+	PostID         string    `json:"post_id,omitempty"`
+	PickID         string    `json:"pick_id,omitempty"`
 	EventID        string    `json:"event_id"`
 	EventName      string    `json:"event_name"`
-	ThreadID       string    `json:"thread_id"`
+	ThreadID       string    `json:"thread_id,omitempty"`
 	PostCreatedAt  time.Time `json:"post_created_at"`
 	Action         string    `json:"action"`
 	Reason         string    `json:"reason"`
@@ -44,10 +67,12 @@ type Outcome struct {
 }
 type Report struct {
 	ID            string      `json:"id"`
-	PostID        string      `json:"post_id"`
+	Kind          string      `json:"kind"`
+	PostID        string      `json:"post_id,omitempty"`
+	PickID        string      `json:"pick_id,omitempty"`
 	EventID       string      `json:"event_id"`
 	EventName     string      `json:"event_name"`
-	ThreadID      string      `json:"thread_id"`
+	ThreadID      string      `json:"thread_id,omitempty"`
 	PostCreatedAt time.Time   `json:"post_created_at"`
 	Reason        string      `json:"reason"`
 	Context       string      `json:"context"`
@@ -79,7 +104,10 @@ type Appeal struct {
 	Reviewed   bool      `json:"reviewed"`
 }
 type Case struct {
-	Post                discussions.Post `json:"post"`
+	Kind string `json:"kind"`
+	// Post is a post case's contribution; Pick a pick case's subject.
+	Post                discussions.Post `json:"post,omitzero"`
+	Pick                *PickSubject     `json:"pick,omitempty"`
 	AuthorID            string           `json:"author_id"`
 	CurrentBody         string           `json:"current_body"`
 	Version             int64            `json:"version"`
@@ -91,7 +119,9 @@ type Case struct {
 	NextAppealsCursor   *string          `json:"next_appeals_cursor"`
 }
 type QueueItem struct {
-	Post           discussions.Post `json:"post"`
+	Kind           string           `json:"kind"`
+	Post           discussions.Post `json:"post,omitzero"`
+	Pick           *PickSubject     `json:"pick,omitempty"`
 	PendingReports int              `json:"pending_reports"`
 	PendingAppeals int              `json:"pending_appeals"`
 	// PendingReasons counts pending reports by reason, in reason order.
@@ -141,7 +171,27 @@ type Repository interface {
 	Case(context.Context, string, string, CaseQuery) (Case, error)
 	Decide(context.Context, string, string, Review) (Outcome, error)
 	Appeal(context.Context, string, string, string) error
+	// ReportPick, PickCase and DecidePick are the pick equivalents. A report
+	// by someone holding an unclaimed pick's link (linkHash) claims it.
+	ReportPick(ctx context.Context, who, pick string, linkHash []byte, reason, text string) (Report, bool, error)
+	PickCase(context.Context, string, string, CaseQuery) (Case, error)
+	DecidePick(context.Context, string, string, Review) (Outcome, error)
 }
+
+// SubjectID and SubjectCreatedAt identify a queue item for paging.
+func (q QueueItem) SubjectID() string {
+	if q.Pick != nil {
+		return q.Pick.ID
+	}
+	return q.Post.ID
+}
+func (q QueueItem) SubjectCreatedAt() time.Time {
+	if q.Pick != nil {
+		return q.Pick.CreatedAt
+	}
+	return q.Post.CreatedAt
+}
+
 type Service struct{ repo Repository }
 
 func New(repo Repository) *Service { return &Service{repo: repo} }
@@ -193,16 +243,41 @@ func (s *Service) Report(ctx context.Context, who, post, reason, text string) (R
 	if err := discussions.PostID(post); err != nil {
 		return Report{}, false, err
 	}
-	switch reason {
-	case "spam", "abuse", "private_information", "other":
-	default:
-		return Report{}, false, invalid("reason", "choose spam, abuse, private_information, or other")
+	if err := reportReason(reason); err != nil {
+		return Report{}, false, err
 	}
 	text, err := Text("context", text, false)
 	if err != nil {
 		return Report{}, false, err
 	}
 	return s.repo.Report(ctx, who, post, reason, text)
+}
+
+// ReportPick privately reports a pick's reason. The reporter is its
+// recipient, or holds its unclaimed link (linkHash), which claims it.
+func (s *Service) ReportPick(ctx context.Context, who, pick string, linkHash []byte, reason, text string) (Report, bool, error) {
+	if err := identity(who); err != nil {
+		return Report{}, false, err
+	}
+	if !accounts.ValidID(pick) {
+		return Report{}, false, invalid("pick_id", "use a pick ID")
+	}
+	if err := reportReason(reason); err != nil {
+		return Report{}, false, err
+	}
+	text, err := Text("context", text, false)
+	if err != nil {
+		return Report{}, false, err
+	}
+	return s.repo.ReportPick(ctx, who, pick, linkHash, reason, text)
+}
+
+func reportReason(reason string) error {
+	switch reason {
+	case "spam", "abuse", "private_information", "other":
+		return nil
+	}
+	return invalid("reason", "choose spam, abuse, private_information, or other")
 }
 
 // Cursors bind the private collection, viewer and state, with a chronological
@@ -305,7 +380,7 @@ func (s *Service) Queue(ctx context.Context, who string, values url.Values) (Lis
 		return List[QueueItem]{}, err
 	}
 	items, err := s.repo.Queue(ctx, who, q)
-	return page(items, q, scope, func(r QueueItem) string { return r.Post.ID }, func(r QueueItem) time.Time { return r.Post.CreatedAt }), err
+	return page(items, q, scope, QueueItem.SubjectID, QueueItem.SubjectCreatedAt), err
 }
 func (s *Service) Case(ctx context.Context, who, post string, values url.Values) (Case, error) {
 	if err := s.RequireModerator(ctx, who); err != nil {
@@ -314,6 +389,21 @@ func (s *Service) Case(ctx context.Context, who, post string, values url.Values)
 	if err := discussions.PostID(post); err != nil {
 		return Case{}, err
 	}
+	return s.caseOf(ctx, who, post, values, s.repo.Case)
+}
+
+// PickCase is a pick's review case, as Case is a post's.
+func (s *Service) PickCase(ctx context.Context, who, pick string, values url.Values) (Case, error) {
+	if err := s.RequireModerator(ctx, who); err != nil {
+		return Case{}, err
+	}
+	if !accounts.ValidID(pick) {
+		return Case{}, invalid("pick_id", "use a pick ID")
+	}
+	return s.caseOf(ctx, who, pick, values, s.repo.PickCase)
+}
+
+func (s *Service) caseOf(ctx context.Context, who, post string, values url.Values, read func(context.Context, string, string, CaseQuery) (Case, error)) (Case, error) {
 	for key, v := range values {
 		if len(v) != 1 || (key != "limit" && key != "reports_cursor" && key != "decisions_cursor" && key != "appeals_cursor") {
 			return Case{}, invalid("query", "use one supported case collection parameter")
@@ -335,7 +425,7 @@ func (s *Service) Case(ctx context.Context, who, post string, values url.Values)
 		}
 		queries = append(queries, q)
 	}
-	c, err := s.repo.Case(ctx, who, post, CaseQuery{queries[0], queries[1], queries[2]})
+	c, err := read(ctx, who, post, CaseQuery{queries[0], queries[1], queries[2]})
 	if err != nil {
 		return c, err
 	}
@@ -354,24 +444,47 @@ func (s *Service) Decide(ctx context.Context, who, post string, r Review) (Outco
 	if err := discussions.PostID(post); err != nil {
 		return Outcome{}, err
 	}
+	r, err := review(r)
+	if err != nil {
+		return Outcome{}, err
+	}
+	return s.repo.Decide(ctx, who, post, r)
+}
+
+// DecidePick records a decision on a pick's reason, as Decide does for posts.
+func (s *Service) DecidePick(ctx context.Context, who, pick string, r Review) (Outcome, error) {
+	if err := s.RequireModerator(ctx, who); err != nil {
+		return Outcome{}, err
+	}
+	if !accounts.ValidID(pick) {
+		return Outcome{}, invalid("pick_id", "use a pick ID")
+	}
+	r, err := review(r)
+	if err != nil {
+		return Outcome{}, err
+	}
+	return s.repo.DecidePick(ctx, who, pick, r)
+}
+
+func review(r Review) (Review, error) {
 	switch r.Action {
 	case "keep", "hide", "restore":
 	default:
-		return Outcome{}, invalid("action", "choose keep, hide, or restore")
+		return r, invalid("action", "choose keep, hide, or restore")
 	}
 	var err error
 	r.Reason, err = Text("reason", r.Reason, true)
 	if err != nil {
-		return Outcome{}, err
+		return r, err
 	}
 	r.Notes, err = Text("notes", r.Notes, false)
 	if err != nil {
-		return Outcome{}, err
+		return r, err
 	}
 	if r.ExpectedVersion == nil || *r.ExpectedVersion < 0 || r.ExpectedUpdatedAt.IsZero() {
-		return Outcome{}, invalid("review", "send the case version and contribution update time you reviewed")
+		return r, invalid("review", "send the case version and contribution update time you reviewed")
 	}
-	return s.repo.Decide(ctx, who, post, r)
+	return r, nil
 }
 func (s *Service) Appeal(ctx context.Context, who, decision, text string) error {
 	if err := identity(who); err != nil {

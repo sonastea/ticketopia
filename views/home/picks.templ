@@ -1,0 +1,286 @@
+package home
+
+import "github.com/sonastea/ticketopia/internal/picks"
+import "github.com/sonastea/ticketopia/views/layouts"
+import "github.com/sonastea/ticketopia/views/components/button"
+import "github.com/sonastea/ticketopia/views/components/alert"
+import selectcomp "github.com/sonastea/ticketopia/views/components/select"
+
+templ Picks(page PicksPage) {
+	@layouts.App("profile", "Picks") {
+		<main id="main" class="destination-page account-page picks-page">
+			@layouts.AccountHeader("Picks", "Shows you and a friend picked for each other, each with a sentence about why. Picks are private between the two of you.", "picks", page.Navigation)
+			if !page.Enabled {
+				<p>Picks require accounts, which aren't enabled on this server.</p>
+			} else {
+				<nav class="account-nav picks-boxes" aria-label="Which picks">
+					<a href="/me/picks" aria-current={ layouts.CurrentPage(page.Box != "sent") }>Received</a>
+					<a href="/me/picks?box=sent" aria-current={ layouts.CurrentPage(page.Box == "sent") }>Sent</a>
+				</nav>
+				if page.Error != "" {
+					@alert.Alert(alert.Props{Class: "feedback error-state", Variant: alert.VariantDestructive}) {
+						<h2>Picks couldn't load</h2>
+						<p>{ page.Error }</p>
+						<a href={ templ.URL(picksBoxURL(page.Box)) } class="text-link">Reload your picks</a>
+					}
+				} else if len(page.List.Items) == 0 {
+					<section class="account-section destination-state" aria-labelledby="picks-empty">
+						<h2 id="picks-empty">{ ternary(page.Box == "sent", "No picks sent yet", "No picks received yet") }</h2>
+						<p>Open a show and choose <strong>Pick for a friend</strong>. You write one sentence about why they might like it and get a private link to send however you like.</p>
+						@button.Button(button.Props{Href: "/", Class: "action"}) { Find a show }
+					</section>
+				} else {
+					<ul class="picks-list" role="list">
+						for _, p := range page.List.Items {
+							<li class="pick-row">
+								<a href={ templ.URL(PickURL(p.ID)) } class="text-link pick-row-title">{ p.Event.Name }</a>
+								<span class="pick-row-people">{ pickPeople(p) }</span>
+								<span class="pick-row-status" data-status={ p.Status }>{ pickStatus(p) }</span>
+							</li>
+						}
+					</ul>
+					if page.List.NextCursor != nil {
+						<a href={ templ.URL(CollectionNextURL(page.URL, page.List.NextCursor)) } class="text-link">More picks</a>
+					}
+				}
+				<p class="field-note">You can send up to 10 picks a day, with up to 5 waiting for a reaction at once.</p>
+			}
+		</main>
+	}
+}
+
+// pickCard is one pick: the show, who it's between, and the reason.
+templ pickCard(p picks.Pick) {
+	<article class="pick-card" id={ "pick-" + p.ID } aria-labelledby={ "pick-title-" + p.ID }>
+		<p class="pick-people">{ pickPeople(p) }</p>
+		<h2 id={ "pick-title-" + p.ID } class="pick-event">
+			<a href={ templ.URL(venueEventURL(p.Event.ID)) } class="text-link">{ p.Event.Name }</a>
+		</h2>
+		<p class="list-meta">{ startLabel(p.Event.Start) }{ " · " }{ venueLabel(p.Event) }</p>
+		if p.Reason != "" {
+			<blockquote class="pick-reason">
+				<p>{ p.Reason }</p>
+				<footer>{ "— " + p.From }</footer>
+			</blockquote>
+		}
+		if p.Withheld != "" {
+			<p class="field-note">{ withheldNote(p) }</p>
+		}
+		<p class="pick-status" data-status={ p.Status }>{ pickStatus(p) }</p>
+	</article>
+}
+
+// pickReactForm offers the three reactions, never free text. "Went" appears
+// once the show's day has started.
+templ pickReactForm(p picks.Pick, action, csrf string) {
+	<form method="post" action={ templ.SafeURL(action) } class="pick-react">
+		<input type="hidden" name="csrf_token" value={ csrf }/>
+		<input type="hidden" name="action" value="react"/>
+		<fieldset class="pick-reactions">
+			<legend>{ ternary(p.Reaction == "", "How does it land?", "Change your reaction") }</legend>
+			for _, r := range pickReactions() {
+				if r != picks.ReactionWent || canGo(p.Event, layouts.Now(ctx)) {
+					<button type="submit" name="reaction" value={ r } class="pick-reaction" aria-pressed={ ternary(p.Reaction == r, "true", "false") }>
+						<span class="pick-reaction-label">{ pickReaction(r) }</span>
+						<span class="pick-reaction-help">{ pickReactionHelp(r) }</span>
+					</button>
+				}
+			}
+		</fieldset>
+		<p class="field-note">{ p.From } sees your reaction. There's no message to write.</p>
+	</form>
+}
+
+// pickReportForm asks moderators to review a pick's reason, privately.
+templ pickReportForm(action, csrf string, draft ReportDraft) {
+	<details class="account-more pick-report" open?={ draft.Reason != "" }>
+		<summary>Report this pick privately</summary>
+		<form method="post" action={ templ.SafeURL(action) } class="account-form">
+			<input type="hidden" name="csrf_token" value={ csrf }/>
+			<input type="hidden" name="action" value="report"/>
+			<label class="field" for="pick-report-reason">
+				Reason
+				@selectcomp.Native(selectcomp.NativeProps{ID: "pick-report-reason", Name: "reason", Attributes: templ.Attributes{"required": true}}) {
+					<option value="" selected?={ draft.Reason == "" }>Choose a reason</option>
+					for _, reason := range []string{"spam", "abuse", "private_information", "other"} {
+						<option value={ reason } selected?={ reason == draft.Reason }>{ reportReason(reason) }</option>
+					}
+				}
+			</label>
+			<label class="field">Additional context <span>(optional, up to 2000 characters)</span><textarea name="context" rows="3" maxlength="2000">{ draft.Context }</textarea></label>
+			<p class="field-note">Only you and moderators see your report. Reporting from a link you haven't reacted to makes the pick yours, so nobody else can open it.</p>
+			@button.Button(button.Props{Type: button.TypeSubmit, Variant: button.VariantOutline, Class: "action action-secondary"}) { Send private report }
+		</form>
+	</details>
+}
+
+templ PickLink(page PickPage) {
+	@layouts.App("profile", "A pick for you") {
+		<main id="main" class="destination-page pick-page">
+			if page.Missing || page.Closed {
+				<h1>{ ternary(page.Closed, "This pick link is closed", "This pick isn't available") }</h1>
+				<p>{ ternary(page.Closed, "Its sender withdrew it, it expired after 30 days, or it was hidden before anyone reacted.", "Someone else already reacted to it, or the link was copied incompletely. Only the person a pick went to can open it.") }</p>
+				@button.Button(button.Props{Href: "/", Class: "action"}) { Find a show }
+			} else {
+				<h1>{ ternary(page.Pick.Role == picks.RoleSender, "Your pick", "A pick for you") }</h1>
+				if page.Error != "" {
+					<p class="account-notice" role="alert">{ page.Error }</p>
+				}
+				@pickCard(page.Pick)
+				if page.Pick.Role == picks.RoleSender {
+					<p class="field-note">This is the link you shared. Whoever reacts first becomes its recipient. { pickExpiry(page.Pick) }.</p>
+					<a href={ templ.URL(PickURL(page.Pick.ID)) } class="text-link">Manage this pick</a>
+				} else {
+					if page.Pick.Role == picks.RoleViewer {
+						<p class="field-note">Reacting makes this pick yours: after that, only you and { page.Pick.From } can see it.</p>
+					}
+					if page.Pick.CanReact {
+						@pickReactForm(page.Pick, picks.LinkPath(page.Token), page.CSRF)
+					}
+					if page.Pick.Role == picks.RoleRecipient {
+						<a href={ templ.URL(PickURL(page.Pick.ID)) } class="text-link">{ ternary(page.Pick.CanPickBack, "Send a pick back", "Open in your picks") }</a>
+					}
+					if page.Pick.CanReport {
+						@pickReportForm(picks.LinkPath(page.Token), page.CSRF, page.Report)
+					}
+				}
+			}
+		</main>
+	}
+}
+
+templ PickThread(page PickThreadPage) {
+	@layouts.App("profile", page.Thread.Pick.Event.Name) {
+		<main id="main" class="destination-page account-page pick-page">
+			@layouts.AccountHeader("Picks", "", "picks", page.Navigation)
+			if page.Error != "" {
+				<p class="account-notice" role="alert">{ page.Error }</p>
+			}
+			{{ p := page.Thread.Pick }}
+			@pickCard(p)
+			if p.Role == picks.RoleRecipient && p.CanReact {
+				@pickReactForm(p, PickURL(p.ID), page.CSRF)
+			}
+			if p.CanPickBack {
+				<section class="account-section" aria-labelledby="pick-back-heading">
+					<h2 id="pick-back-heading">{ "Send a pick back to " + p.From }</h2>
+					if len(page.Saved) > 0 {
+						<p>Choose one of your saved shows, or find another and choose <strong>Pick for a friend</strong> on it.</p>
+						<ul class="picks-list" role="list">
+							for _, e := range page.Saved {
+								<li class="pick-row">
+									<span class="pick-row-title">{ e.Name }</span>
+									<span class="pick-row-people">{ startLabel(e.Start) }</span>
+									<a href={ templ.URL(NewPickURL(e.ID, p.ID)) } class="text-link pick-row-action">Pick this one<span class="sr-only">{ ": " + e.Name }</span></a>
+								</li>
+							}
+						</ul>
+					} else {
+						<p>Find a show they might like and choose <strong>Pick for a friend</strong> on it, then choose to send it back.</p>
+					}
+					@button.Button(button.Props{Href: "/", Variant: button.VariantOutline, Class: "action action-secondary"}) { Find a show }
+				</section>
+			}
+			if p.CanWithdraw {
+				<form method="post" action={ templ.SafeURL(PickURL(p.ID)) } class="pick-withdraw">
+					<input type="hidden" name="csrf_token" value={ page.CSRF }/>
+					<input type="hidden" name="action" value="withdraw"/>
+					@button.Button(button.Props{Type: button.TypeSubmit, Variant: button.VariantOutline, Class: "action action-secondary"}) { Withdraw this pick }
+					<p class="field-note">{ ternary(p.Link && p.To == "", "Its link stops working.", "Its reason is no longer shown to " + p.To + ".") }</p>
+				</form>
+			}
+			if p.CanReport {
+				@pickReportForm(PickURL(p.ID), page.CSRF, page.Report)
+			}
+			if len(page.Thread.Picks) > 1 {
+				<section class="account-section" aria-labelledby="pick-thread-heading">
+					<h2 id="pick-thread-heading">This swap so far</h2>
+					<ol class="picks-list" role="list">
+						for _, t := range page.Thread.Picks {
+							<li class="pick-row">
+								if t.ID == p.ID {
+									<span class="pick-row-title" aria-current="true">{ t.Event.Name }</span>
+								} else {
+									<a href={ templ.URL(PickURL(t.ID)) } class="text-link pick-row-title">{ t.Event.Name }</a>
+								}
+								<span class="pick-row-people">{ pickPeople(t) }</span>
+								<span class="pick-row-status" data-status={ t.Status }>{ pickStatus(t) }</span>
+							</li>
+						}
+					</ol>
+				</section>
+			}
+			<a href="/me/picks" class="text-link">All your picks</a>
+		</main>
+	}
+}
+
+templ NewPick(page NewPickPage) {
+	@layouts.App("profile", "Pick for a friend") {
+		<main id="main" class="destination-page account-page pick-page">
+			@layouts.AccountHeader("Pick for a friend", "Send one show to one friend, with a sentence about why they might like it.", "picks", page.Navigation)
+			if page.Error != "" {
+				<p class="account-notice" role="alert">{ page.Error }</p>
+			}
+			<article class="pick-card">
+				<h2 class="pick-event">{ page.Event.Name }</h2>
+				<p class="list-meta">{ startLabel(page.Event.Start) }{ " · " }{ venueLabel(page.Event) }</p>
+			</article>
+			<form method="post" action="/me/picks" class="account-form pick-form">
+				<input type="hidden" name="csrf_token" value={ page.CSRF }/>
+				<input type="hidden" name="event_id" value={ page.Event.ID }/>
+				<label class="field" for="pick-reason">
+					Why might they like it?
+					<span>(one sentence, up to 280 characters)</span>
+				</label>
+				<textarea id="pick-reason" name="reason" rows="3" maxlength="280" required aria-describedby="pick-reason-note">{ page.Reason }</textarea>
+				<p id="pick-reason-note" class="field-note">Plain text. Only the person who gets it sees it.</p>
+				if len(page.Waiting) > 0 {
+					<fieldset class="moderation-choices">
+						<legend>Send it as</legend>
+						<label class="moderation-choice">
+							<input type="radio" name="reply_to" value="" checked?={ page.ReplyTo == "" }/>
+							<span><strong>A new pick link</strong><span>You get a private link to send however you like.</span></span>
+						</label>
+						for _, w := range page.Waiting {
+							<label class="moderation-choice">
+								<input type="radio" name="reply_to" value={ w.ID } checked?={ page.ReplyTo == w.ID }/>
+								<span><strong>{ "A pick back to " + w.From }</strong><span>{ "In reply to their pick of " + w.Event.Name + ". It reaches them in Ticketopia; no link needed." }</span></span>
+							</label>
+						}
+					</fieldset>
+				}
+				@button.Button(button.Props{Type: button.TypeSubmit, Class: "action"}) {
+					{ ternary(page.ReplyTo != "" && len(page.Waiting) > 0, "Send pick", "Create pick link") }
+				}
+			</form>
+			<p class="field-note">You can send up to 10 picks a day, with up to 5 waiting for a reaction at once. You can withdraw a pick at any time.</p>
+		</main>
+	}
+}
+
+templ PickCreated(page PickCreatedPage) {
+	@layouts.App("profile", "Your pick link") {
+		<main id="main" class="destination-page account-page pick-page">
+			@layouts.AccountHeader("Your pick link", "Send it to one friend however you like: a text, an email, in person.", "picks", page.Navigation)
+			@pickCard(page.Created.Pick)
+			<div class="account-form pick-link">
+				<label class="field" for="pick-link">Private link</label>
+				<input id="pick-link" class="pick-link-input" type="text" readonly value={ page.Created.LinkURL } aria-describedby="pick-link-note"/>
+				<p id="pick-link-note" class="field-note">This link is shown only once, so copy it now. Anyone signed in who opens it can see the pick until someone reacts; the first person to react becomes its recipient. It closes after 30 days, or when you withdraw it.</p>
+			</div>
+			<div class="account-actions">
+				@button.Button(button.Props{Href: PickURL(page.Created.Pick.ID), Variant: button.VariantOutline, Class: "action action-secondary"}) { Manage this pick }
+				<a href="/me/picks?box=sent" class="text-link passport-link">Your sent picks</a>
+			</div>
+		</main>
+	}
+}
+
+templ PickFailure(message, back string) {
+	@layouts.App("profile", "Pick couldn't change") {
+		@layouts.ErrorPage("Pick couldn't change", message, "Nothing was sent. Repeating a reaction or withdrawal is safe.") {
+			@button.Button(button.Props{Href: back, Class: "action"}) { Back }
+		}
+	}
+}

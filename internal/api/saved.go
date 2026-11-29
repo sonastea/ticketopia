@@ -29,7 +29,7 @@ func (a *api) savesEnabled() bool { return a.enabled() && a.saved != nil }
 
 // All private state is loaded in one bounded query, never per event/provider.
 func (a *api) saveView(c echo.Context, ids []string) home.SaveView {
-	view := home.SaveView{Enabled: a.savesEnabled(), Reminders: a.reminders != nil}
+	view := home.SaveView{Enabled: a.savesEnabled(), Reminders: a.reminders != nil, Picks: a.picksEnabled()}
 	if !view.Enabled {
 		return view
 	}

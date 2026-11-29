@@ -262,6 +262,23 @@ func (r *DiscussionFollowRepository) Notifications(ctx context.Context, who stri
 	if err != nil {
 		return nil, safeError("helpful notifications", err)
 	}
+	query, args = pickListQuery(who, q)
+	err = queryRowsTx(ctx, r.db, query, args, func(rows *sql.Rows) error {
+		var n discussionfollows.Notification
+		var kind string
+		if err := rows.Scan(&n.ID, &n.EventID, &n.PickID, &n.EventName, &n.AvailableAt, &n.Read, &kind, &n.Reaction, &n.From); err != nil {
+			return err
+		}
+		n.Kind = discussionfollows.KindPickBack
+		if kind == "reaction" {
+			n.Kind = discussionfollows.KindPickReaction
+		}
+		items = append(items, n)
+		return nil
+	})
+	if err != nil {
+		return nil, safeError("pick notifications", err)
+	}
 	slices.SortFunc(items, func(a, b discussionfollows.Notification) int {
 		if c := b.AvailableAt.Compare(a.AvailableAt); c != 0 {
 			return c
@@ -272,6 +289,26 @@ func (r *DiscussionFollowRepository) Notifications(ctx context.Context, who stri
 		items = items[:q.Limit+1]
 	}
 	return items, nil
+}
+
+// Pick updates: a reaction to the caller's pick, or a pick sent back to them.
+// They show only while the pick is neither withdrawn nor hidden, a reaction
+// update only while it has a reaction, and pause withholds them like replies.
+const pickNotificationScope = ` FROM pick_notifications pn JOIN accounts a ON a.account_id=pn.account_id JOIN picks k ON k.pick_id=pn.pick_id`
+const pickNotificationVisible = ` AND pn.available_at<=UTC_TIMESTAMP(6) AND a.notifications_paused=FALSE AND k.hidden_at IS NULL AND k.revoked_at IS NULL
+ AND ((pn.kind='reaction' AND pn.account_id=k.account_id AND k.reaction IS NOT NULL) OR (pn.kind='pick' AND pn.account_id=k.recipient_id))`
+
+func pickListQuery(who string, q discussionfollows.Query) (string, []any) {
+	where := ` WHERE pn.account_id=?` + pickNotificationVisible
+	args := []any{who}
+	if q.Cursor != nil {
+		where += ` AND (pn.available_at<? OR (pn.available_at=? AND pn.notification_id<?))`
+		args = append(args, q.Cursor.At, q.Cursor.At, q.Cursor.ID)
+	}
+	args = append(args, q.Limit+1)
+	return `SELECT pn.notification_id,k.event_id,k.pick_id,COALESCE(JSON_UNQUOTE(JSON_EXTRACT(e.snapshot,'$.name')),''),pn.available_at,pn.read_at IS NOT NULL,pn.kind,COALESCE(k.reaction,''),
+ COALESCE(` + personName("o") + `,'')` + pickNotificationScope + ` JOIN event_snapshots e ON e.event_id=k.event_id
+ LEFT JOIN accounts o ON o.account_id=CASE pn.kind WHEN 'reaction' THEN k.recipient_id ELSE k.account_id END` + where + ` ORDER BY pn.available_at DESC,pn.notification_id DESC LIMIT ?`, args
 }
 
 // Helpful updates: one envelope per post per UTC day for its author. Delivery
@@ -331,6 +368,10 @@ func (r *DiscussionFollowRepository) Read(ctx context.Context, who, id string) e
 	if errors.Is(err, sql.ErrNoRows) {
 		table = "helpful_notifications"
 		err = r.db.QueryRowContext(ctx, `SELECT hn.notification_id`+helpfulScopeJoin+` WHERE hn.account_id=? AND hn.notification_id=?`+helpfulVisible, who, id).Scan(&found)
+	}
+	if errors.Is(err, sql.ErrNoRows) {
+		table = "pick_notifications"
+		err = r.db.QueryRowContext(ctx, `SELECT pn.notification_id`+pickNotificationScope+` WHERE pn.account_id=? AND pn.notification_id=?`+pickNotificationVisible, who, id).Scan(&found)
 	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return discussions.ErrNotFound

@@ -4,6 +4,17 @@
 
 ## Unreleased
 
+### 2026-11-28 — Pick swaps, contract v1.38.0
+
+- Adds `/api/v1/me/picks` (list, send), `/api/v1/me/picks/{pick_id}` (read,
+  withdraw) and its `reaction`, `/api/v1/pick-links/{token}`,
+  `/api/v1/picks/{pick_id}/reports`, and browser-only moderator pick cases.
+  Moderation reports, outcomes, queue items and cases gain `kind` and pick
+  fields; notifications gain `pick_reaction` and `pick_back`, so `thread_id`
+  and `post_id` are present only for post kinds. New problem codes
+  `pick_not_found`, `pick_closed`, `pick_limit`, `already_picked_back` and
+  `picks_unavailable`. See [pick swaps](../picks.md).
+
 ### 2026-11-28 — Discovery passport, contract v1.37.0
 
 - `GET /api/v1/me/passport` returns the owner's private `Passport`;
@@ -84,13 +95,3 @@
   limit error now reads `limit: use an integer from 1 to 100` (event search,
   notifications and followed discussions said otherwise), and every malformed
   event ID `event_id: use a ticketmaster: prefixed ID`.
-
-### 2026-11-15 — Discussion post attribution, contract v1.27.0
-
-- `DiscussionPost`, and `post` in `ProfileActivityItem`, gain optional `via`
-  and `via_host`: the connected app whose drafted question, tip or reply the
-  author reviewed and published on `/me/drafts`, and its verified metadata
-  host. They are omitted for the author's own writing, after the author edits
-  the text, and for removed or hidden posts. Clients should show both beside
-  the author as plain text. No route changes; agent tools (`/mcp`) never post
-  directly, though API tokens remain full account credentials on `/api/v1`.

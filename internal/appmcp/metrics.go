@@ -74,7 +74,8 @@ type Snapshot struct {
 // in step with NewServer.
 var toolNames = []string{"find_events", "list_categories", "event_details", "venue_profile",
 	"my_saved_events", "save_event", "unsave_event", "my_reminders", "set_reminder", "stop_reminder",
-	"my_radar", "my_passport", "set_next_discovery", "clear_next_discovery", "find_artists", "find_venues", "my_follows", "follow_artist_or_venue", "unfollow_artist_or_venue",
+	"my_radar", "my_passport", "set_next_discovery", "clear_next_discovery",
+	"my_picks", "pick_details", "open_pick_link", "send_pick", "react_to_pick", "withdraw_pick", "report_pick", "find_artists", "find_venues", "my_follows", "follow_artist_or_venue", "unfollow_artist_or_venue",
 	"my_interested_events", "mark_interested", "unmark_interested", "set_attendance",
 	"make_interest_public", "make_interest_private", "my_recommendations", "recommend_event", "withdraw_recommendation",
 	"draft_recommendation", "my_drafts", "discard_draft", "draft_question", "draft_reply", "mark_helpful", "unmark_helpful",

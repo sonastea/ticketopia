@@ -54,7 +54,7 @@ templ ReportConcern(p ReportPage) {
 }
 
 templ OutcomeSummary(o moderation.Outcome) {
-	<p><strong>{ moderationAction(o.Action) }</strong>{ " · " }@layouts.Stamp(o.CreatedAt)</p>
+	<p><strong>{ moderationAction(o.Kind, o.Action) }</strong>{ " · " }@layouts.Stamp(o.CreatedAt)</p>
 	<p class="discussion-body">{ o.Reason }</p>
 }
 
@@ -77,9 +77,15 @@ templ OwnModeration(p OwnModerationPage) {
 				for _,o:=range p.Outcomes.Items {
 					<section class="moderation-record" aria-label="Moderation outcome">
 						<h2>{ o.EventName }</h2>
-						<p class="field-note">{ ternary(o.PostID==o.ThreadID,"Your question or tip","Your reply") } · { "posted " }@layouts.Stamp(o.PostCreatedAt)</p>
-						@OutcomeSummary(o)
-						<a href={ templ.URL(ContributionURL(o.EventID,o.ThreadID,o.PostID)) } class="text-link">Open affected contribution</a>
+						if o.Kind==moderation.SubjectPick {
+							<p class="field-note">{ "Your pick · sent " }@layouts.Stamp(o.PostCreatedAt)</p>
+							@OutcomeSummary(o)
+							<a href={ templ.URL(PickURL(o.PickID)) } class="text-link">Open your pick</a>
+						} else {
+							<p class="field-note">{ ternary(o.PostID==o.ThreadID,"Your question or tip","Your reply") } · { "posted " }@layouts.Stamp(o.PostCreatedAt)</p>
+							@OutcomeSummary(o)
+							<a href={ templ.URL(ContributionURL(o.EventID,o.ThreadID,o.PostID)) } class="text-link">Open affected contribution</a>
+						}
 						if o.Action=="hide" {
 							if o.Appealed {
 								<p class="field-note">Your request for another review was received. { ternary(o.AppealReviewed,"It has been reviewed; the later outcome is listed here.","It is awaiting review.") }</p>
@@ -94,7 +100,7 @@ templ OwnModeration(p OwnModerationPage) {
 				}
 			} else {
 				if len(p.Reports.Items)==0 {
-					<p>No reports on this page. Use “Report privately” on a discussion contribution when you have a concern.</p>
+					<p>No reports on this page. Use “Report privately” on a discussion contribution or a pick when you have a concern.</p>
 				}
 				for _,r:=range p.Reports.Items {
 					<section class="moderation-record" aria-label="Your private report">
@@ -102,15 +108,23 @@ templ OwnModeration(p OwnModerationPage) {
 						if r.Outcome==nil {
 							<p><strong>Awaiting moderator review</strong></p>
 						} else {
-							@OutcomeSummary(moderation.Outcome{Action:r.Outcome.Action,Reason:r.Outcome.Reason,CreatedAt:r.Outcome.CreatedAt})
+							@OutcomeSummary(moderation.Outcome{Kind:r.Kind,Action:r.Outcome.Action,Reason:r.Outcome.Reason,CreatedAt:r.Outcome.CreatedAt})
 						}
-						<p class="field-note">{ ternary(r.PostID==r.ThreadID,"Reported question or tip","Reported reply") } · { "posted " }@layouts.Stamp(r.PostCreatedAt)</p>
+						if r.Kind==moderation.SubjectPick {
+							<p class="field-note">{ "Reported pick · sent " }@layouts.Stamp(r.PostCreatedAt)</p>
+						} else {
+							<p class="field-note">{ ternary(r.PostID==r.ThreadID,"Reported question or tip","Reported reply") } · { "posted " }@layouts.Stamp(r.PostCreatedAt)</p>
+						}
 						<p><strong>{ reportReason(r.Reason) }</strong></p>
 						<p class="field-note">{ "Received " }@layouts.Stamp(r.CreatedAt)</p>
 						if r.Context!="" {
 							<p class="discussion-body"><strong>Your note:</strong> { r.Context }</p>
 						}
-						<a href={ templ.URL(ContributionURL(r.EventID,r.ThreadID,r.PostID)) } class="text-link">Open reported contribution</a>
+						if r.Kind==moderation.SubjectPick {
+							<a href={ templ.URL(PickURL(r.PickID)) } class="text-link">Open reported pick</a>
+						} else {
+							<a href={ templ.URL(ContributionURL(r.EventID,r.ThreadID,r.PostID)) } class="text-link">Open reported contribution</a>
+						}
 					</section>
 				}
 				if p.Reports.NextCursor!=nil {
@@ -166,7 +180,7 @@ templ ModerationWorkspace(back, backLabel, title, intro string) {
 templ ModerationQueue(p ModerationQueuePage) {
 	@layouts.App("profile","Review queue") {
 		<main id="main" class="destination-page moderation-page">
-			@ModerationWorkspace("/me", "Your profile", "Review queue", "Reported questions, tips and replies. Report counts are context, not votes. Cases about your own contributions go to other moderators.") {
+			@ModerationWorkspace("/me", "Your profile", "Review queue", "Reported questions, tips, replies and picks. Report counts are context, not votes. Cases about your own contributions go to other moderators.") {
 				// One status filter for one list, not a second navigation row.
 				<nav class="moderation-filter" aria-label="Case status">
 					<a href="/moderation" aria-current={ layouts.CurrentPage(!p.All) }>
@@ -212,14 +226,14 @@ templ ModerationQueue(p ModerationQueuePage) {
 // reported and for how long, where it was posted, then what was said.
 templ ModerationQueueCase(v moderation.QueueItem) {
 	{{ pending := v.PendingReports + v.PendingAppeals > 0 }}
-	{{ headingID := "case-" + v.Post.ID }}
+	{{ headingID := "case-" + v.SubjectID() }}
 	<li>
 		<article class="moderation-case" aria-labelledby={ headingID }>
 			<div class="moderation-case-status">
 				if pending {
 					<span class="moderation-pill is-pending">Awaiting review</span>
 				} else if v.LastAction != "" {
-					<span class="moderation-pill">Last decision: { moderationAction(v.LastAction) }</span>
+					<span class="moderation-pill">Last decision: { moderationAction(v.Kind, v.LastAction) }</span>
 				} else {
 					<span class="moderation-pill">Reviewed</span>
 				}
@@ -236,6 +250,13 @@ templ ModerationQueueCase(v moderation.QueueItem) {
 					</span>
 				}
 			</div>
+			if v.Pick != nil {
+				<h2 id={ headingID }>
+					<a href={ templ.URL(PickCaseURL(v.Pick.ID)) }>{ "Pick on " + v.Pick.EventName }</a>
+				</h2>
+				@pickSubjectState(v.Pick)
+				<blockquote class="discussion-body moderation-excerpt">{ v.Pick.Reason }</blockquote>
+			} else {
 			<h2 id={ headingID }>
 				<a href={ templ.URL("/moderation/posts/"+v.Post.ID) }>{ caseTitle(v.Post) }</a>
 			</h2>
@@ -248,6 +269,7 @@ templ ModerationQueueCase(v moderation.QueueItem) {
 				<blockquote class="discussion-body moderation-excerpt">{ v.Post.Body }</blockquote>
 				@PostAttribution(v.Post)
 			}
+			}
 			if summary := pendingSummary(v.PendingReports, v.PendingAppeals); summary != "" {
 				<p class="field-note">{ summary } awaiting a decision</p>
 			}
@@ -258,6 +280,19 @@ templ ModerationQueueCase(v moderation.QueueItem) {
 templ ModerationCase(p ModerationCasePage) {
 	@layouts.App("profile","Review contribution") {
 		<main id="main" class="destination-page moderation-page">
+			if p.Case.Pick != nil {
+				@ModerationWorkspace("/moderation", "Review queue", "Pick on " + p.Case.Pick.EventName, "")
+				<section class="moderation-record" aria-labelledby="current-contribution"><h2 id="current-contribution">Pick</h2>
+					@pickSubjectState(p.Case.Pick)
+					<blockquote class="discussion-body moderation-excerpt">{ p.Case.Pick.Reason }</blockquote>
+					<p class="field-note">A pick is private between its sender and one recipient. Hiding withholds this reason from the recipient; the show stays.</p>
+					<details class="account-token-details">
+						<summary>Evidence identifiers</summary>
+						<p class="list-meta">Sender account: { p.Case.AuthorID }</p>
+						<p class="list-meta">Event: { p.Case.Pick.EventID }</p>
+					</details>
+				</section>
+			} else {
 			@ModerationWorkspace("/moderation", "Review queue", caseTitle(p.Case.Post), "")
 			<p class="list-meta moderation-case-context">{ startLabel(p.Case.Post.Event.Start) }{ " · " }{ venueLabel(p.Case.Post.Event) }</p>
 			<section class="moderation-record" aria-labelledby="current-contribution"><h2 id="current-contribution">Contribution</h2>
@@ -281,9 +316,10 @@ templ ModerationCase(p ModerationCasePage) {
 					}
 				</details>
 			</section>
+			}
 			<section class="moderation-record" aria-labelledby="reported-concerns"><h2 id="reported-concerns">Private reports</h2>
 				if len(p.Case.Reports)==0 {
-					<p class="field-note">No reports for this contribution.</p>
+					<p class="field-note">{ ternary(p.Case.Pick != nil, "No reports for this pick.", "No reports for this contribution.") }</p>
 				}
 				<ol class="moderation-timeline" role="list">
 					for _,r:=range p.Case.Reports {
@@ -314,7 +350,7 @@ templ ModerationCase(p ModerationCasePage) {
 				}
 			</section>
 			if len(p.Case.Appeals)>0 {
-				<section class="moderation-record" aria-labelledby="author-requests"><h2 id="author-requests">Author review requests</h2>
+				<section class="moderation-record" aria-labelledby="author-requests"><h2 id="author-requests">{ ternary(p.Case.Pick != nil, "Sender review requests", "Author review requests") }</h2>
 					<ol class="moderation-timeline" role="list">
 						for _,v:=range p.Case.Appeals {
 							<li>
@@ -362,11 +398,11 @@ templ ModerationCase(p ModerationCasePage) {
 				</div>
 			}
 			if p.Case.AuthorID==p.ViewerID {
-				<p class="field-note">Another moderator must review your own contribution.</p>
+				<p class="field-note">{ ternary(p.Case.Pick != nil, "Another moderator must review your own pick.", "Another moderator must review your own contribution.") }</p>
 			} else {
 				<section class="moderation-record moderation-decision" aria-labelledby="decision-heading"><h2 id="decision-heading">Record a decision</h2>
-					<form action={ "/moderation/posts/"+p.Case.Post.ID } method="post" class="account-form">
-						<input type="hidden" name="csrf_token" value={ p.CSRF }/><input type="hidden" name="expected_version" value={ fmt.Sprint(p.Case.Version) }/><input type="hidden" name="expected_updated_at" value={ p.Case.Post.UpdatedAt.Format(time.RFC3339Nano) }/>
+					<form action={ templ.SafeURL(caseURL(p.Case)) } method="post" class="account-form">
+						<input type="hidden" name="csrf_token" value={ p.CSRF }/><input type="hidden" name="expected_version" value={ fmt.Sprint(p.Case.Version) }/><input type="hidden" name="expected_updated_at" value={ caseUpdatedAt(p.Case).Format(time.RFC3339Nano) }/>
 						<fieldset class="moderation-choices">
 							<legend>Decision</legend>
 							for _, choice := range decisionChoices(p.Case) {
@@ -382,7 +418,7 @@ templ ModerationCase(p ModerationCasePage) {
 							<textarea id="decision-reason" name="reason" rows="3" required maxlength="2000" aria-describedby="decision-reason-privacy">{ p.Review.Reason }</textarea>
 						</div>
 						<label class="field">Private moderator notes <span>(optional, only moderators see them; up to 2000 characters)</span><textarea name="notes" rows="3" maxlength="2000">{ p.Review.Notes }</textarea></label>
-						<p class="field-note">Recording a decision closes every report and author review request awaiting review, including any on later pages. Restoring doesn't undo an author's removal.</p>
+						<p class="field-note">{ ternary(p.Case.Pick != nil, "Recording a decision closes every report and sender review request awaiting review, including any on later pages.", "Recording a decision closes every report and author review request awaiting review, including any on later pages. Restoring doesn't undo an author's removal.") }</p>
 						@button.Button(button.Props{Type:button.TypeSubmit,Class:"action"}) {
 							Record decision
 						}
@@ -402,10 +438,19 @@ templ ModerationDraftFailure(p ModerationCasePage) {
 				<label class="field">Draft decision reason<textarea rows="3" readonly>{ p.Review.Reason }</textarea></label>
 				<label class="field">Draft private notes<textarea rows="3" readonly>{ p.Review.Notes }</textarea></label>
 			</div>
-			<a href={ templ.URL("/moderation/posts/"+p.Case.Post.ID) } class="text-link moderation-utility">Reopen case</a>
+			<a href={ templ.URL(caseURL(p.Case)) } class="text-link moderation-utility">Reopen case</a>
 			if p.CSRF=="" {
-				<a href={ templ.URL(signInURL("/moderation/posts/"+p.Case.Post.ID)) } class="text-link moderation-utility">Sign in to continue</a>
+				<a href={ templ.URL(signInURL(caseURL(p.Case))) } class="text-link moderation-utility">Sign in to continue</a>
 			}
 		</main>
 	}
+}
+
+// pickSubjectState says whether a reported pick's reason is shown to its
+// recipient.
+templ pickSubjectState(k *moderation.PickSubject) {
+	<p class="moderation-case-status">
+		<span class="moderation-pill">{ ternary(k.Hidden, "Hidden by a moderator", ternary(k.Withdrawn, "Withdrawn by its sender", "Shown to its recipient")) }</span>
+		<span class="moderation-waiting">Sent{ " " }@layouts.Stamp(k.CreatedAt)</span>
+	</p>
 }

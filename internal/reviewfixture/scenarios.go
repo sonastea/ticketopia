@@ -20,10 +20,12 @@ import (
 	"github.com/sonastea/ticketopia/internal/drafts"
 	"github.com/sonastea/ticketopia/internal/kv"
 	"github.com/sonastea/ticketopia/internal/models"
+	"github.com/sonastea/ticketopia/internal/moderation"
 	"github.com/sonastea/ticketopia/internal/oauth"
 	"github.com/sonastea/ticketopia/internal/oauth/oauthtest"
 	"github.com/sonastea/ticketopia/internal/persistence"
 	"github.com/sonastea/ticketopia/internal/persistence/persistencetest"
+	"github.com/sonastea/ticketopia/internal/picks"
 	"github.com/sonastea/ticketopia/internal/recommendations"
 	"github.com/sonastea/ticketopia/internal/reminders"
 	"github.com/sonastea/ticketopia/internal/saved"
@@ -64,6 +66,8 @@ var scenarios = map[string]scenario{
 		seed: seedHelpfulUpdates},
 	"venue-tips": {description: "Adds two past shows at the first event's venue with Helpful tips and a reply, so that event's Questions & tips shows \"From past shows at this venue\" and the past shows use after-show prompts.",
 		seed: seedVenueTips},
+	"pick-swaps": {description: "Resumes notifications and fills pick swaps: the owner's pick that other saved, with other's pick back waiting for the owner (pick_back); an open link from other for the owner to claim (pick_link); the owner's own open link (owner_pick_link); and a pick from other that the owner reported, in the moderator's queue (moderation_pick).",
+		seed: seedPicks},
 	"discovery-passport": {description: "Fills the owner's private passport at /me/passport: a past show marked Went (attended), a venue follow with a profile, and a next discovery with a three-date run. Another account saves upcoming listings at three new Chicago venues, so they show only as the owner's suggestions (clear the next discovery to see them).",
 		seed: seedPassport},
 	"reminder-states": {description: "Adds owner reminders in every state (scheduled, sending, pending, accepted, failed, uncertain, expired, pending date, cancelled, refresh failed), a stopped reminder, and a paused reminder for other. A fixture sender returns outcomes; no email is sent.",
@@ -689,6 +693,75 @@ func seedPassport(f *fixture, _ []models.EventDetail) (map[string]string, error)
 		"passport":  "/me/passport",
 		"past_went": eventPath(went.Item.ID),
 	}, err
+}
+
+// fixtureDetails resolves fixture events for picks, as the event cache does.
+type fixtureDetails []models.EventDetail
+
+func (d fixtureDetails) Detail(_ context.Context, id string) (models.EventDetail, error) {
+	for _, e := range d {
+		if e.Item.ID == id {
+			return e, nil
+		}
+	}
+	return models.EventDetail{}, saved.ErrNotFound
+}
+
+// seedPicks resumes the owner's notifications and fills pick swaps: the
+// owner's pick that other saved, with other's pick back to the owner waiting
+// for a reaction; an open link from other for the owner to claim; an open
+// link of the owner's; and a pick from other that the owner reported, in the
+// moderator's queue.
+func seedPicks(f *fixture, _ []models.EventDetail) (map[string]string, error) {
+	owner, other := f.people["owner"].ID, f.people["other"].ID
+	off := false
+	for _, who := range []string{owner, other} {
+		if _, err := f.auth.UpdatePreferences(f.ctx, who, accounts.PreferencesPatch{NotificationsPaused: &off}); err != nil {
+			return nil, err
+		}
+	}
+	svc := picks.New(f.p.Picks(), fixtureDetails(f.details), saved.New(f.p.Saved(), nil), func() string { return f.base })
+	d := f.details
+	first, err := svc.Create(f.ctx, owner, d[2].Item.ID, "You keep saying you want a smaller room, and this one sounds incredible.", "")
+	if err != nil {
+		return nil, err
+	}
+	if _, err = svc.React(f.ctx, other, first.Pick.ID, first.LinkURL, picks.ReactionSaved); err != nil {
+		return nil, err
+	}
+	back, err := svc.Create(f.ctx, other, d[4].Item.ID, "Your turn: a late show, and the opener is a friend of mine.", first.Pick.ID)
+	if err != nil {
+		return nil, err
+	}
+	forOwner, err := svc.Create(f.ctx, other, d[5].Item.ID, "Season opener, and I have a spare seat next to mine if you want it.", "")
+	if err != nil {
+		return nil, err
+	}
+	ownLink, err := svc.Create(f.ctx, owner, d[3].Item.ID, "A Saturday matinee, so no late night.", "")
+	if err != nil {
+		return nil, err
+	}
+	rude, err := svc.Create(f.ctx, other, d[1].Item.ID, "Fixture pick with an unkind reason, for the moderation queue.", "")
+	if err != nil {
+		return nil, err
+	}
+	m := moderation.New(f.p.Moderation())
+	token, _ := picks.Token(rude.LinkURL)
+	if _, _, err = m.ReportPick(f.ctx, owner, rude.Pick.ID, picks.Hash(token), "abuse", "Fixture report on a pick."); err != nil {
+		return nil, err
+	}
+	path := func(link string) string {
+		token, _ := picks.Token(link)
+		return picks.LinkPath(token)
+	}
+	return map[string]string{
+		"picks":           "/me/picks",
+		"pick_back":       "/me/picks/" + back.Pick.ID,
+		"pick_link":       path(forOwner.LinkURL),
+		"owner_pick_link": path(ownLink.LinkURL),
+		"moderation_pick": "/moderation/picks/" + rude.Pick.ID,
+		"notifications":   "/me/notifications",
+	}, nil
 }
 
 // dataGapEvents adds an event without image, venue or place whose saved

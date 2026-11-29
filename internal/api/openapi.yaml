@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Ticketopia API
-  version: 1.37.0
+  version: 1.38.0
   license:
     name: MIT
     identifier: MIT
@@ -1174,6 +1174,267 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/CSRFRejected'}
         '503': {$ref: '#/components/responses/PassportUnavailable'}
+  /api/v1/me/picks:
+    get:
+      operationId: listPicks
+      summary: List picks you received or sent
+      description: |
+        Same service as /me/picks. Owner-only. box is received (default) or sent;
+        newest first, keyset cursor bound to the owner and box. A received pick
+        is one you reacted to (or reported), or a pick sent back to you. Reasons
+        of withdrawn or moderator-hidden picks are empty for their recipient,
+        with withheld saying why. No provider calls. Private, no-store.
+      security: [{sessionCookie: []}, {bearerToken: []}]
+      parameters:
+        - {name: box, in: query, schema: {type: string, enum: [received, sent], default: received}}
+        - {$ref: '#/components/parameters/CatalogLimit'}
+        - {name: cursor, in: query, schema: {type: string, maxLength: 512}}
+      responses:
+        '200':
+          description: One page of picks.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PickPage'}
+        '400': {$ref: '#/components/responses/AccountBadRequest'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '503': {$ref: '#/components/responses/PicksUnavailable'}
+    post:
+      operationId: sendPick
+      summary: Send one show to one friend with a reason
+      description: |
+        JSON {event_id, reason, reply_to?}. The reason is plain text, 1 to 280
+        characters after whitespace is collapsed. Without reply_to, the pick is a
+        private link: link_url is returned in this response only (only a hash is
+        stored). The first other signed-in account to react to it becomes its
+        recipient; after that only the sender and recipient can open it. An
+        unclaimed link closes after 30 days. With reply_to (a pick sent to you
+        with can_pick_back), it is a pick back to that pick's sender in the same
+        thread, with no link, and they get an in-app notification. At most 10
+        picks per account in any 24 hours and 5 waiting for a reaction at once
+        (429 pick_limit). Never public. Cookie writes need CSRF; tokens need write.
+      security: [{sessionCookie: []}, {bearerToken: []}]
+      parameters: [{$ref: '#/components/parameters/CSRFToken'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [event_id, reason]
+              properties:
+                event_id: {type: string, maxLength: 300}
+                reason: {type: string, maxLength: 4000, description: At most 280 characters once whitespace is collapsed.}
+                reply_to: {$ref: '#/components/schemas/AccountID'}
+      responses:
+        '201':
+          description: Pick created; link_url only for a new link.
+          headers:
+            Location: {description: Owner-only pick resource., schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PickCreated'}
+        '400': {$ref: '#/components/responses/AccountBadRequest'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/CSRFRejected'}
+        '404': {$ref: '#/components/responses/PickNotFound'}
+        '409': {$ref: '#/components/responses/PickConflict'}
+        '410': {$ref: '#/components/responses/PickClosed'}
+        '429': {$ref: '#/components/responses/PickLimit'}
+        '503': {$ref: '#/components/responses/PicksUnavailable'}
+  /api/v1/me/picks/{pick_id}:
+    parameters: [{$ref: '#/components/parameters/PickID'}]
+    get:
+      operationId: readPick
+      summary: Read a pick you sent or received, with its thread
+      description: Owner-only (sender or recipient; anyone else gets 404). picks lists every pick in the thread you sent or received, oldest first. No query parameters. Private, no-store.
+      security: [{sessionCookie: []}, {bearerToken: []}]
+      responses:
+        '200':
+          description: The pick and its thread.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PickThread'}
+        '400': {$ref: '#/components/responses/AccountBadRequest'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '404': {$ref: '#/components/responses/PickNotFound'}
+        '503': {$ref: '#/components/responses/PicksUnavailable'}
+    delete:
+      operationId: withdrawPick
+      summary: Withdraw a pick you sent
+      description: Empty body, no query parameters. Its link stops opening and its reason is withheld from its recipient; idempotent. Cookie writes need CSRF; tokens need write. Private, no-store.
+      security: [{sessionCookie: []}, {bearerToken: []}]
+      parameters: [{$ref: '#/components/parameters/CSRFToken'}]
+      responses:
+        '204': {description: 'Withdrawn, or already withdrawn.'}
+        '400': {$ref: '#/components/responses/AccountBadRequest'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/CSRFRejected'}
+        '404': {$ref: '#/components/responses/PickNotFound'}
+        '503': {$ref: '#/components/responses/PicksUnavailable'}
+  /api/v1/me/picks/{pick_id}/reaction:
+    put:
+      operationId: reactToPick
+      summary: React to a pick sent to you
+      description: |
+        JSON {reaction, link?}: saved (also saves the event to your private
+        saved events), not_for_me, or went (self-reported; only once the event's
+        local day has started). No free text. The first reaction to an unclaimed
+        link needs link (its URL or token) and makes you its recipient, in one
+        locked update; later changes replace the reaction. The sender gets an
+        in-app notification, unread again after a change. The sender can't react
+        to their own pick. Withdrawn, hidden or expired-unclaimed picks are 410.
+      security: [{sessionCookie: []}, {bearerToken: []}]
+      parameters:
+        - {$ref: '#/components/parameters/PickID'}
+        - {$ref: '#/components/parameters/CSRFToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reaction]
+              properties:
+                reaction: {type: string, enum: [saved, not_for_me, went]}
+                link: {type: string, maxLength: 1024}
+      responses:
+        '200':
+          description: The pick with your reaction.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Pick'}
+        '400': {$ref: '#/components/responses/AccountBadRequest'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/CSRFRejected'}
+        '404': {$ref: '#/components/responses/PickNotFound'}
+        '410': {$ref: '#/components/responses/PickClosed'}
+        '503': {$ref: '#/components/responses/PicksUnavailable'}
+  /api/v1/pick-links/{token}:
+    get:
+      operationId: openPickLink
+      summary: Open a shared pick link
+      description: |
+        Signed-in only. Shows the pick to its sender and recipient, and, while
+        nobody has reacted, to any other signed-in person (role viewer). Opening
+        changes nothing. Claimed by someone else, or an unknown token: 404.
+        Withdrawn, hidden, or unclaimed past 30 days: 410 pick_closed. Routes are
+        logged as templates, never with the token. Private, no-store.
+      security: [{sessionCookie: []}, {bearerToken: []}]
+      parameters:
+        - {name: token, in: path, required: true, schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}}
+      responses:
+        '200':
+          description: The pick as you see it.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Pick'}
+        '400': {$ref: '#/components/responses/AccountBadRequest'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '404': {$ref: '#/components/responses/PickNotFound'}
+        '410': {$ref: '#/components/responses/PickClosed'}
+        '503': {$ref: '#/components/responses/PicksUnavailable'}
+  /api/v1/picks/{pick_id}/reports:
+    post:
+      operationId: reportPick
+      summary: Privately report a pick's reason
+      description: |
+        Same reasons, context and rate limit as post reports. The reporter is the
+        pick's recipient, or sends the pick's open, unclaimed link, which makes
+        them its recipient. Senders can't report their own pick. One immutable
+        report per account and pick; retries return it. Moderators review it in
+        the same queue as posts. Private, no-store.
+      security: [{sessionCookie: []}, {bearerToken: []}]
+      parameters:
+        - {$ref: '#/components/parameters/PickID'}
+        - {$ref: '#/components/parameters/CSRFToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {type: string, enum: [spam, abuse, private_information, other]}
+                context: {type: string, maxLength: 2000, default: ''}
+                link: {type: string, maxLength: 1024}
+      responses:
+        '201': {$ref: '#/components/responses/PrivateReport'}
+        '200': {$ref: '#/components/responses/PrivateReport'}
+        '400': {$ref: '#/components/responses/AccountBadRequest'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/CSRFRejected'}
+        '404': {$ref: '#/components/responses/ModerationNotFound'}
+        '429': {$ref: '#/components/responses/AccountRateLimited'}
+        '503': {$ref: '#/components/responses/ModerationUnavailable'}
+  /api/v1/moderation/picks/{pick_id}:
+    get:
+      operationId: readPickModerationCase
+      summary: Review a reported pick
+      description: |
+        Browser sessions and a current moderator role only; senders can't read
+        their own pick's case. As a post case, with pick (the current reason and
+        sender) instead of post, and the reason as reported in each report.
+      security: [{sessionCookie: []}]
+      parameters:
+        - {$ref: '#/components/parameters/PickID'}
+        - {$ref: '#/components/parameters/InterestLimit'}
+        - {name: reports_cursor, in: query, schema: {type: string, maxLength: 512}}
+        - {name: decisions_cursor, in: query, schema: {type: string, maxLength: 512}}
+        - {name: appeals_cursor, in: query, schema: {type: string, maxLength: 512}}
+      responses:
+        '200':
+          description: Private moderator case.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ModerationCase'}
+        '400': {$ref: '#/components/responses/AccountBadRequest'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/ModerationForbidden'}
+        '404': {$ref: '#/components/responses/ModerationNotFound'}
+        '503': {$ref: '#/components/responses/ModerationUnavailable'}
+  /api/v1/moderation/picks/{pick_id}/decisions:
+    post:
+      operationId: recordPickModerationDecision
+      summary: Keep, hide or restore a pick's reason
+      description: |
+        As post decisions: browser sessions only, current moderator, not your own
+        pick, expected_version and expected_updated_at (the pick's created_at)
+        from the current case. Hide withholds the reason from the recipient;
+        the show stays. Keep requires a pick that isn't hidden.
+      security: [{sessionCookie: []}]
+      parameters:
+        - {$ref: '#/components/parameters/PickID'}
+        - {$ref: '#/components/parameters/CSRFToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action, reason, expected_version, expected_updated_at]
+              properties:
+                action: {type: string, enum: [keep, hide, restore]}
+                reason: {type: string, minLength: 1, maxLength: 2000}
+                notes: {type: string, maxLength: 2000, default: ''}
+                expected_version: {type: integer, minimum: 0, format: int64}
+                expected_updated_at: {type: string, format: date-time}
+      responses:
+        '201':
+          description: Decision recorded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ModerationOutcome'}
+        '400': {$ref: '#/components/responses/AccountBadRequest'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/ModerationForbidden'}
+        '404': {$ref: '#/components/responses/ModerationNotFound'}
+        '409': {$ref: '#/components/responses/ModerationConflict'}
+        '503': {$ref: '#/components/responses/ModerationUnavailable'}
   /api/v1/me/follows:
     get:
       operationId: listFollows
@@ -2615,6 +2876,11 @@ components:
       scheme: bearer
       description: 'Opaque, expiring user-scoped API credential created in an authenticated browser, holding `read`, `read write` or `read write publish`. Not a Google access token or ID token.'
   parameters:
+    PickID:
+      name: pick_id
+      in: path
+      required: true
+      schema: {$ref: '#/components/schemas/AccountID'}
     LivePublicFilter:
       name: filter
       in: query
@@ -2876,6 +3142,31 @@ components:
       content:
         application/problem+json:
           schema: {$ref: '#/components/schemas/Problem'}
+    PickNotFound:
+      description: pick_not_found; no such pick, or one only its sender and recipient can open.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    PickClosed:
+      description: pick_closed; withdrawn, hidden, or an unclaimed link past 30 days.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    PickConflict:
+      description: already_picked_back; this pick already has a pick back.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    PickLimit:
+      description: pick_limit; 10 picks in the last 24 hours, or 5 waiting for a reaction.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    PicksUnavailable:
+      description: Accounts disabled or durable storage unavailable (`picks_unavailable`).
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
     PassportUnavailable:
       description: Accounts disabled or durable storage unavailable (`passport_unavailable`). No fabricated empty passport.
       content:
@@ -3035,6 +3326,60 @@ components:
         target: {$ref: '#/components/schemas/FollowTarget'}
         followed_at: {type: string, format: date-time}
         meta: {$ref: '#/components/schemas/Freshness'}
+    Pick:
+      type: object
+      required: [id, event, reason, from, role, thread_id, created_at, expires_at, status, link, can_react, can_pick_back, can_withdraw, can_report]
+      properties:
+        id: {$ref: '#/components/schemas/AccountID'}
+        event: {$ref: '#/components/schemas/Event'}
+        reason: {type: string, maxLength: 1120, description: 'Plain text, at most 280 characters; empty when withheld.'}
+        withheld: {type: string, enum: [withdrawn, hidden], description: 'Why the reason is empty for its recipient; for its sender, hidden when a moderator hid it.'}
+        from: {type: string, description: "Sender's live-activity first name, else display name."}
+        to: {type: string, description: "Recipient's live-activity first name, else display name, once someone reacted."}
+        role: {type: string, enum: [sender, recipient, viewer]}
+        thread_id: {$ref: '#/components/schemas/AccountID'}
+        reply_to: {$ref: '#/components/schemas/AccountID'}
+        pick_back: {$ref: '#/components/schemas/AccountID'}
+        reaction: {type: string, enum: [saved, not_for_me, went]}
+        reacted_at: {type: string, format: date-time}
+        created_at: {type: string, format: date-time}
+        expires_at: {type: string, format: date-time, description: When an unclaimed link closes.}
+        status: {type: string, enum: [open, reacted, withdrawn, expired, hidden]}
+        link: {type: boolean, description: The pick travels as a link; picks back don't.}
+        can_react: {type: boolean}
+        can_pick_back: {type: boolean}
+        can_withdraw: {type: boolean}
+        can_report: {type: boolean}
+    PickCreated:
+      type: object
+      required: [pick]
+      properties:
+        pick: {$ref: '#/components/schemas/Pick'}
+        link_url: {type: string, format: uri, description: 'The private link, returned only here and only for a new link.'}
+    PickThread:
+      type: object
+      required: [pick, picks]
+      properties:
+        pick: {$ref: '#/components/schemas/Pick'}
+        picks: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/Pick'}}
+    PickPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/Pick'}}
+        next_cursor: {type: [string, 'null']}
+    PickModerationSubject:
+      type: object
+      required: [id, event_id, event_name, reason, sender_id, created_at, hidden, withdrawn]
+      properties:
+        id: {$ref: '#/components/schemas/AccountID'}
+        event_id: {type: string}
+        event_name: {type: string}
+        reason: {type: string, description: 'The current reason, shown to moderators even while hidden.'}
+        sender_id: {$ref: '#/components/schemas/AccountID'}
+        created_at: {type: string, format: date-time}
+        hidden: {type: boolean}
+        withdrawn: {type: boolean}
     ModerationResolution:
       type: object
       required: [action, reason, created_at]
@@ -3046,10 +3391,12 @@ components:
       allOf:
         - {$ref: '#/components/schemas/ModerationResolution'}
         - type: object
-          required: [id, post_id, event_id, event_name, thread_id, post_created_at, appealed, appeal_reviewed, can_appeal]
+          required: [id, kind, event_id, event_name, post_created_at, appealed, appeal_reviewed, can_appeal]
           properties:
             id: {$ref: '#/components/schemas/AccountID'}
+            kind: {type: string, enum: [post, pick], description: 'A post outcome has post_id and thread_id; a pick outcome has pick_id. post_created_at is when the pick was sent.'}
             post_id: {$ref: '#/components/schemas/AccountID'}
+            pick_id: {$ref: '#/components/schemas/AccountID'}
             event_id: {type: string}
             event_name: {type: string, description: 'Public event name from retained metadata, never private evidence.'}
             thread_id: {$ref: '#/components/schemas/AccountID'}
@@ -3059,10 +3406,12 @@ components:
             can_appeal: {type: boolean, description: Whether this latest hiding decision currently permits a new author review request.}
     PrivateReport:
       type: object
-      required: [id, post_id, event_id, event_name, thread_id, post_created_at, reason, context, created_at, outcome]
+      required: [id, kind, event_id, event_name, post_created_at, reason, context, created_at, outcome]
       properties:
         id: {$ref: '#/components/schemas/AccountID'}
+        kind: {type: string, enum: [post, pick], description: 'A post report has post_id and thread_id; a pick report has pick_id.'}
         post_id: {$ref: '#/components/schemas/AccountID'}
+        pick_id: {$ref: '#/components/schemas/AccountID'}
         event_id: {type: string}
         event_name: {type: string, description: 'Public event name from retained metadata, never private evidence.'}
         thread_id: {$ref: '#/components/schemas/AccountID'}
@@ -3101,9 +3450,11 @@ components:
         reviewed: {type: boolean}
     ModerationQueueItem:
       type: object
-      required: [post, pending_reports, pending_appeals, pending_reasons, waiting_since]
+      required: [kind, pending_reports, pending_appeals, pending_reasons, waiting_since]
       properties:
+        kind: {type: string, enum: [post, pick], description: Which of post or pick is present.}
         post: {$ref: '#/components/schemas/DiscussionPost'}
+        pick: {$ref: '#/components/schemas/PickModerationSubject'}
         pending_reports: {type: integer, minimum: 0}
         pending_appeals: {type: integer, minimum: 0}
         pending_reasons:
@@ -3119,9 +3470,11 @@ components:
         last_action: {type: string, enum: [keep, hide, restore], description: 'The latest decision on this contribution. Omitted before the first decision.'}
     ModerationCase:
       type: object
-      required: [post, author_id, current_body, version, reports, decisions, appeals, next_reports_cursor, next_decisions_cursor, next_appeals_cursor]
+      required: [kind, author_id, current_body, version, reports, decisions, appeals, next_reports_cursor, next_decisions_cursor, next_appeals_cursor]
       properties:
+        kind: {type: string, enum: [post, pick], description: 'Which of post or pick is present; for a pick, author_id is its sender and current_body its reason.'}
         post: {$ref: '#/components/schemas/DiscussionPost'}
+        pick: {$ref: '#/components/schemas/PickModerationSubject'}
         author_id: {$ref: '#/components/schemas/AccountID'}
         current_body: {type: string, maxLength: 4000, description: 'Retained text visible only to authorized moderators, even while hidden. Empty after author removal.'}
         version: {type: integer, minimum: 0, format: int64}
@@ -3173,10 +3526,10 @@ components:
     DiscussionNotification:
       type: object
       additionalProperties: false
-      required: [id, kind, event_id, thread_id, post_id, event_name, reply_count, available_at, read, url]
+      required: [id, kind, event_id, event_name, reply_count, available_at, read, url]
       properties:
         id: {$ref: '#/components/schemas/AccountID'}
-        kind: {type: string, enum: [replies, helpful], description: '`replies`: new replies in a conversation you follow. `helpful`: a daily update (UTC) when other people marked your own post Helpful; it does not depend on following.'}
+        kind: {type: string, enum: [replies, helpful, pick_reaction, pick_back], description: '`replies`: new replies in a conversation you follow (with thread_id and post_id). `helpful`: a daily update (UTC) when other people marked your own post Helpful; it does not depend on following. `pick_reaction`: the recipient of your pick reacted (unread again when they change it). `pick_back`: someone sent you a pick back. Pick updates have pick_id, reaction and from, and no thread or post; they disappear if the pick is withdrawn or hidden.'}
         event_id: {$ref: '#/components/schemas/ResourceID'}
         thread_id: {$ref: '#/components/schemas/AccountID'}
         post_id: {$ref: '#/components/schemas/AccountID', description: 'For `replies`, the latest visible reply; for `helpful`, your post.'}
@@ -3185,9 +3538,12 @@ components:
         helpful_count: {type: integer, minimum: 1, description: 'For `helpful`: other people who marked the post Helpful that UTC day and still do. Removing a mark before delivery cancels it.'}
         helpful_names: {type: array, maxItems: 2, items: {type: string, maxLength: 40}, description: 'For `helpful`: up to two first names, most recent mark first, only of people who chose to show one in live activity; everyone else is only counted.'}
         reply: {type: boolean, description: 'For `helpful`: the post is a reply rather than a question or tip. Omitted when false.'}
+        pick_id: {$ref: '#/components/schemas/AccountID'}
+        reaction: {type: string, enum: [saved, not_for_me, went], description: 'For `pick_reaction`: the current reaction.'}
+        from: {type: string, description: "For pick updates: the other person's live-activity first name, else display name."}
         available_at: {type: string, format: date-time}
         read: {type: boolean}
-        url: {type: string, description: 'Same-origin relative URL selecting the post (the latest visible reply for `replies`), including post_id and fragment.'}
+        url: {type: string, description: 'For pick updates, /me/picks/{pick_id}. Otherwise the same-origin relative URL selecting the post (the latest visible reply for `replies`), including post_id and fragment.'}
     DiscussionList:
       type: object
       additionalProperties: false
@@ -3851,6 +4207,6 @@ components:
         code:
           type: string
           description: Stable machine-readable cause. `provider_unavailable` means the event provider could not answer; `temporarily_unavailable` means Ticketopia itself is busy (for example its database did not answer in time) and should be retried after `Retry-After`.
-          enum: [invalid_query, event_not_found, venue_not_found, event_not_saved, date_not_announced, provider_unavailable, temporarily_unavailable, invalid_input, unauthenticated, csrf_failed, insufficient_scope, token_cannot_publish, browser_session_required, publish_limited, recommendation_is_personal, invalid_sign_in, account_not_found, rate_limited, credential_limit, accounts_disabled, accounts_unavailable, saved_events_unavailable, reminder_not_found, reminders_unavailable, event_interests_unavailable, event_recommendations_unavailable, draft_not_found, draft_limit, drafts_unavailable, recommendation_changed, follow_not_found, follows_unavailable, radar_changed, radar_unavailable, passport_unavailable, discovery_target_not_found, post_not_found, idempotency_conflict, discussions_unavailable, notification_not_found, community_activity_unavailable, moderation_record_not_found, moderation_unavailable, moderator_access_required, review_changed, route_not_found, method_not_allowed, activity_unavailable, settings_changed, invalid_preferences, precondition_required, precondition_failed]
+          enum: [invalid_query, event_not_found, venue_not_found, event_not_saved, date_not_announced, provider_unavailable, temporarily_unavailable, invalid_input, unauthenticated, csrf_failed, insufficient_scope, token_cannot_publish, browser_session_required, publish_limited, recommendation_is_personal, invalid_sign_in, account_not_found, rate_limited, credential_limit, accounts_disabled, accounts_unavailable, saved_events_unavailable, reminder_not_found, reminders_unavailable, event_interests_unavailable, event_recommendations_unavailable, draft_not_found, draft_limit, drafts_unavailable, recommendation_changed, follow_not_found, follows_unavailable, radar_changed, radar_unavailable, passport_unavailable, discovery_target_not_found, pick_not_found, pick_closed, pick_limit, already_picked_back, picks_unavailable, post_not_found, idempotency_conflict, discussions_unavailable, notification_not_found, community_activity_unavailable, moderation_record_not_found, moderation_unavailable, moderator_access_required, review_changed, route_not_found, method_not_allowed, activity_unavailable, settings_changed, invalid_preferences, precondition_required, precondition_failed]
         detail: {type: string}
         fields: {type: object, additionalProperties: {type: string}}

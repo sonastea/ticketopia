@@ -4,6 +4,12 @@
 
 ## Unreleased
 
+### 2026-11-28 — Pick swap tools
+
+- `my_picks`, `pick_details` and `open_pick_link` (`read`), and `send_pick`,
+  `react_to_pick`, `withdraw_pick` and `report_pick` (`write`). None publish.
+  See [pick swaps](../picks.md).
+
 ### 2026-11-28 — Passport tools
 
 - `my_passport` reads the caller's private discovery passport;
@@ -73,23 +79,3 @@
   that names no event as not found (contract 1.28.0), not as zeros; this
   costs a cached event lookup for events without activity. See
   [tools](../app-mcp.md#tools).
-
-### 2026-11-15 — Agent publishing, phase 2
-
-- `draft_question` and `draft_reply` (`write`) store private question, tip and
-  reply drafts beside recommendation reasons; the person publishes or discards
-  them at `/me/drafts`, which shows what each reply answers and offers only
-  Discard once its conversation is gone. Publishing applies the discussion
-  rules and rate limit and consumes the draft in the same transaction, keyed by
-  the draft, so a draft becomes at most one post. `mark_helpful` and
-  `unmark_helpful` (`publish`) set the person's Helpful mark, limited and
-  logged like the other publish actions. Agents still never edit or remove
-  posts. Published posts show "via *app* (*host*)" in threads, Community and
-  moderation views and carry `via`/`via_host` (contract 1.27.0); the person's
-  edit or removal clears them. Schema 24. See the
-  [guide](../app-mcp.md#publishing-in-your-name).
-- Write tools refused for lacking `write` say the connection "can't make
-  changes" rather than "read-only", since it may still post publicly.
-  `discard_draft` reports `discarded: false` when nothing was pending and names
-  a malformed `draft_id`; on `/me/drafts`, discarding a draft that isn't pending
-  answers 404, as publishing does.

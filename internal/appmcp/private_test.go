@@ -76,7 +76,7 @@ func privateServer(t *testing.T, f *fakeAccount) *httptest.Server {
 func privateServerWith(t *testing.T, f *fakeAccount, metrics *Metrics) *httptest.Server {
 	t.Helper()
 	handler := Handler(Deps{Events: &f.events, Details: &f.events, Venues: fakeVenues{}, Saved: f, Reminders: fakeReminders{f}, Metrics: metrics,
-		Radar: fakeRadar{f}, Passport: fakePassport{f}, Follows: fakeFollows{f}, Catalog: fakeCatalog{f}, Interests: fakeInterests{f}, Accounts: fakeAccounts{f},
+		Radar: fakeRadar{f}, Passport: fakePassport{f}, Picks: fakePicks{f}, PickReports: fakePicks{f}, Follows: fakeFollows{f}, Catalog: fakeCatalog{f}, Interests: fakeInterests{f}, Accounts: fakeAccounts{f},
 		EventCommunity: fakeCommunity{f}, ProfileActivity: fakeCommunity{f}, EventRecommendations: fakeCommunity{f}, InterestedPeople: fakeCommunity{f}, Discussions: fakeCommunity{f}, CommunityRecommendations: fakeCommunity{f}, Profiles: fakeCommunity{f}, LiveActivity: fakeCommunity{f}, FollowedDiscussions: fakeFollowed{f},
 		Recommendations: fakeRecommendations{f}, Drafts: fakeDrafts{f}, Helpful: fakeCommunity{f}, SameQuestion: fakeCommunity{f}, OpenQuestions: fakeCommunity{f}, DraftsURL: "https://events.example/me/drafts", PublishLimit: f.limiter, Logger: f.logger, AgentPosts: fakeAgentPosts{f},
 		Describe:        func(err error) string { return "public: " + err.Error() },

@@ -60,7 +60,7 @@ templ ConversationFollow(event,thread,frequency,csrf,returnURL string,paused boo
 templ FollowedDiscussions(p DiscussionFollowPage) {
 	@layouts.App("profile","Your conversations") {
 		<main id="main" class="destination-page discussion-page">
-			@layouts.AccountHeader(ternary(p.Notifications,"Notifications","Followed discussions"), ternary(p.Notifications, "Replies in conversations you follow, and when people find your posts helpful. Updates appear here in Ticketopia; no email or push is sent.", "Your private way back to event conversations. Updates appear here in Ticketopia; no email or push is sent."), ternary(p.Notifications,"notifications","discussions"), p.Navigation)
+			@layouts.AccountHeader(ternary(p.Notifications,"Notifications","Followed discussions"), ternary(p.Notifications, "Replies in conversations you follow, when people find your posts helpful, and reactions to your picks. Updates appear here in Ticketopia; no email or push is sent.", "Your private way back to event conversations. Updates appear here in Ticketopia; no email or push is sent."), ternary(p.Notifications,"notifications","discussions"), p.Navigation)
 			if p.Paused {
 				<p class="field-note">All notifications are paused. <a href="/me/preferences" class="text-link">Resume in Preferences</a> to receive future activity. Your follows are kept.</p>
 			}
@@ -84,6 +84,11 @@ templ FollowedDiscussions(p DiscussionFollowPage) {
 										@layouts.Icon("helpful")
 										<strong>{ helpfulSummary(n) }</strong>
 									</span> ·
+								} else if n.PickID!="" {
+									<span class="helpful-summary">
+										@layouts.Icon("send")
+										<strong>{ pickUpdate(n) }</strong>
+									</span> ·
 								} else {
 									<strong>{ fmt.Sprint(n.ReplyCount) }</strong>
 									if n.ReplyCount==1 {
@@ -103,6 +108,8 @@ templ FollowedDiscussions(p DiscussionFollowPage) {
 								@button.Button(button.Props{Href:n.URL,Variant:button.VariantOutline,Class:"action action-secondary"}) {
 									if n.Kind==discussionfollows.KindHelpful {
 										{ ternary(n.Reply, "Open your reply", "Open your question or tip") }
+									} else if n.PickID!="" {
+										Open the pick
 									} else {
 										Open conversation at reply
 									}

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 2026-11-28 — Pick updates in the inbox
+
+- Notifications also shows when your pick's recipient reacts and when someone
+  sends you a pick back. See [pick updates](../followed-discussions.md#pick-updates).
+
 ### 2026-11-28 — "Your answer helped"
 
 - When other people mark your question, tip or reply Helpful, a private daily

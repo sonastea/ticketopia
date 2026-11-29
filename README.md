@@ -218,8 +218,8 @@ on Coolify, with [daily backups](docs/backups.md).
 
 Optional explorations include a [discovery passport and games](docs/ideas/discovery-games.md)
 and [venue/price insights](docs/ideas/venue-insights-and-discovery.md). The private
-[discovery passport](docs/passport.md) and [venue profiles](docs/venue-profiles.md)
-are implemented.
+[discovery passport](docs/passport.md), [pick swaps](docs/picks.md) and
+[venue profiles](docs/venue-profiles.md) are implemented.
 
 ## Run locally
 

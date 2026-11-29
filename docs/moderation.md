@@ -1,6 +1,7 @@
 # Private reporting and moderation
 
-Implemented for [discussion questions and replies](event-discussions.md), with
+Implemented for [discussion questions and replies](event-discussions.md) and,
+since schema 32, the reasons of private [pick swaps](picks.md#limits-and-safety), with
 opt-in [accounts](accounts.md) and clean MariaDB schema **8**. Reports request
 review, not downvotes. Neither report volume nor a report itself hides content.
 Recommendations/profile reporting, notifications, account warnings, and

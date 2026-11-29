@@ -51,6 +51,10 @@ tools also need [email reminders](reminders.md) (`REMINDERS_ENABLED=true`):
 | `set_reminder` / `stop_reminder` | Set (1–10080 minutes before the public sale) or stop a reminder; the event must be saved first, and delivery follows the account's email preferences. |
 | `my_radar` | The caller's [radar](radar.md): upcoming events near their saved city from their follows and categories, each with its reasons, as `GET /api/v1/me/radar`; nearby events without follows or categories, and empty (`needs_location`) without a saved city. |
 | `my_passport` | The caller's private [discovery passport](passport.md): distinct venues and genres from their own saves, Interested choices, recommendations and follows, each `discovered`, `saved` or `attended` (self-reported Went), with their next discovery, its upcoming stored listings and nearby suggestions, as `GET /api/v1/me/passport`. |
+| `my_picks` / `pick_details` / `open_pick_link` | The caller's received or sent [picks](picks.md), one pick with its swap, or a shared pick link (opening changes nothing), as `GET /api/v1/me/picks`, `/me/picks/{pick_id}` and `/pick-links/{token}`. |
+| `send_pick` | Create a pick of one show with the person's reason (`write`), as `POST /api/v1/me/picks`: a private `link_url` returned once for them to share, or with `reply_to`, a pick back in that swap. 10 a day, 5 waiting at once. |
+| `react_to_pick` / `withdraw_pick` | React `saved` (also saves the show), `not_for_me` or `went` (once the show's day starts), passing `link` to claim an unclaimed pick, or withdraw a pick the caller sent (`write`), as `PUT /api/v1/me/picks/{pick_id}/reaction` and `DELETE /api/v1/me/picks/{pick_id}`. |
+| `report_pick` | Privately report a pick's reason to moderators (`write`), as `POST /api/v1/picks/{pick_id}/reports`. Pick moderation itself is browser-only, as for posts. |
 | `set_next_discovery` / `clear_next_discovery` | Choose (`kind` venue or genre, `id`) or clear the caller's one next discovery (`write`), as `PUT`/`DELETE /api/v1/me/passport/next`. Private; it needs a stored listing there and replaces any earlier choice. |
 | `find_artists` / `find_venues` | Search the provider's artists, or venues optionally within a city and country, for IDs to follow, as `GET /api/v1/artists` and `/venues`, with their error wording plus any retry delay. |
 | `my_follows` | The caller's private artist and venue [follows](follows.md), optionally one `kind`, as `GET /api/v1/me/follows`. |
@@ -81,7 +85,7 @@ Client metadata whose `client_name` names Ticketopia (case-folded letters and
 digits, with 0 read as o and 1, l and ! as i) is refused, so no app appears as
 the site itself in consent or public "via" labels.
 
-The radar, passport, follow and Interested tools are listed when their services are, with
+The radar, passport, pick, follow and Interested tools are listed when their services are, with
 accounts and MariaDB; the recommendation tools with recommendations, and the
 draft tools with drafts too. `draft_question`, `draft_reply`, `post_question`,
 `post_reply` and the Helpful tools also need discussions. No tool edits or removes posts
@@ -89,12 +93,12 @@ draft tools with drafts too. `draft_question`, `draft_reply`, `post_question`,
 the web and API, because it reaches the provider.
 
 Read tools are annotated read-only. `unsave_event`, `stop_reminder`,
-`set_reminder` (changing a reminder replaces its timing), `set_attendance` (changing a stage replaces it), `set_next_discovery` (it replaces the earlier choice), `clear_next_discovery`, `unfollow_artist_or_venue`,
+`set_reminder` (changing a reminder replaces its timing), `set_attendance` (changing a stage replaces it), `set_next_discovery` (it replaces the earlier choice), `clear_next_discovery`, `react_to_pick` (it replaces the earlier reaction), `withdraw_pick`, `unfollow_artist_or_venue`,
 `unmark_interested`, `make_interest_private`, `withdraw_recommendation`,
 `discard_draft`, `unmark_helpful`, `unmark_same_question`, `follow_discussion` (changing a follow replaces its frequency)
 and `unfollow_discussion` are marked destructive; `save_event`, `follow_artist_or_venue`,
 `mark_interested`, `make_interest_public`, `recommend_event`, `mark_helpful`, `mark_same_question`,
-`draft_recommendation`, `draft_question`, `draft_reply`, `post_question`, `post_reply`, `publish_draft` and `mark_notification_read` are additive. All writes are idempotent (an identical
+`draft_recommendation`, `draft_question`, `draft_reply`, `post_question`, `post_reply`, `publish_draft`, `send_pick`, `report_pick` and `mark_notification_read` are additive. All writes except `send_pick` (each call creates a new pick) are idempotent (an identical
 pending draft is returned, not repeated) and return the resulting state.
 `make_interest_public`, `recommend_event`, `withdraw_recommendation`, `post_question`, `post_reply`, `publish_draft`,
 `mark_helpful`, `unmark_helpful`, `mark_same_question` and `unmark_same_question` need the `publish` scope; the other writes

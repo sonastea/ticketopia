@@ -58,7 +58,8 @@ func discussionReadsFixture(t testing.TB, n, infoBytes int) (*Pool, string, stri
 	return p, who, e.ID, root, len(data)
 }
 
-// The queue reads its page keys, then every post projection in one statement.
+// The queue reads its page keys, then every post projection in one statement,
+// then the pick cases' page.
 // The budget is a statement count, not a timing gate.
 func TestMariaDBModerationQueueStatementsAreBounded(t *testing.T) {
 	p, who, _, _, _ := discussionReadsFixture(t, 105, 1600)
@@ -102,10 +103,12 @@ func TestMariaDBModerationQueueStatementsAreBounded(t *testing.T) {
 				}
 			}
 			// The page, its triage summaries (pending reasons, then pending author
-			// requests, each one aggregate over the page's IDs) and the posts:
-			// a fixed number of statements however many rows, never one per row.
-			if got > 4 {
-				t.Errorf("queue ran %d statements for %d rows; want at most 4", got, len(items))
+			// requests, each one aggregate over the page's IDs), the posts and the
+			// pick cases' page (whose own two summaries run only when it has rows;
+			// this fixture has none): a fixed number of statements however many
+			// rows, never one per row.
+			if got > 5 {
+				t.Errorf("queue ran %d statements for %d rows; want at most 5", got, len(items))
 			}
 			for _, item := range items {
 				if len(item.PendingReasons) != 1 || item.PendingReasons[0].Count != 1 || item.WaitingSince == nil {

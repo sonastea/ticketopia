@@ -11,7 +11,7 @@ import (
 	"github.com/sonastea/ticketopia/internal/persistence/dberr"
 )
 
-const SupportedSchemaVersion = 31
+const SupportedSchemaVersion = 32
 
 // ErrUnavailable is dberr.ErrUnavailable, so callers that cannot import this
 // package (the API, whose tests this package imports) recognize it too.
@@ -171,8 +171,8 @@ func (p *Pool) validateSchema(ctx context.Context) error {
 		`SELECT notification_id,post_id FROM discussion_notification_posts LIMIT 0`,
 		`SELECT account_id, role FROM account_roles LIMIT 0`,
 		`SELECT role_event_id, account_id, role, action, operator_label, database_user, created_at FROM account_role_events LIMIT 0`,
-		`SELECT report_id, post_id, reporter_id, reason, context, reported_body, created_at, decision_id FROM moderation_reports LIMIT 0`,
-		`SELECT decision_id, post_id, moderator_id, action, reason, notes, created_at FROM moderation_decisions LIMIT 0`,
+		`SELECT report_id, post_id, pick_id, reporter_id, reason, context, reported_body, created_at, decision_id FROM moderation_reports LIMIT 0`,
+		`SELECT decision_id, post_id, pick_id, moderator_id, action, reason, notes, created_at FROM moderation_decisions LIMIT 0`,
 		`SELECT decision_id, context, created_at, reviewed_by FROM moderation_appeals LIMIT 0`,
 		`SELECT artist_id,snapshot,first_seen,last_seen FROM artists LIMIT 0`,
 		`SELECT provider,source_id,artist_id FROM artist_providers LIMIT 0`,
@@ -189,6 +189,8 @@ func (p *Pool) validateSchema(ctx context.Context) error {
 		`SELECT task_id,event_id FROM collection_known_events LIMIT 0`,
 		`SELECT key_hash,window_start,used,budget,next_request,blocked_until FROM provider_budgets LIMIT 0`,
 		`SELECT account_id,kind,target_id,category_id,name,location,chosen_at FROM passport_goals LIMIT 0`,
+		`SELECT pick_id,account_id,event_id,reason,link_hash,thread_id,reply_to,recipient_id,reaction,reacted_at,created_at,expires_at,revoked_at,hidden_at,review_version FROM picks LIMIT 0`,
+		`SELECT notification_id,account_id,pick_id,kind,available_at,read_at FROM pick_notifications LIMIT 0`,
 	} {
 		rows, err := p.db.QueryContext(ctx, query)
 		if err != nil {
@@ -199,7 +201,7 @@ func (p *Pool) validateSchema(ctx context.Context) error {
 		}
 	}
 	var count int
-	err := p.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('schema_state','goose_db_version','events','event_providers','accounts','account_identities','account_credentials','auth_flows','auth_rate_limits','oauth_codes','oauth_grants','oauth_refresh_history','agent_drafts','event_snapshots','saved_events','event_interests','event_recommendations','discussion_posts','post_helpful','discussion_same_question','discussion_follows','discussion_notifications','discussion_notification_posts','helpful_notifications','recommendation_feed_events','recommendation_activity','account_roles','account_role_events','moderation_reports','moderation_decisions','moderation_appeals','artists','artist_providers','venues','venue_providers','artist_follows','venue_follows','event_history_state','event_observations','collection_tasks','collection_runs','collection_pages','collection_run_events','collection_known_events','provider_budgets','passport_goals') AND engine = 'InnoDB'`).Scan(&count)
+	err := p.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('schema_state','goose_db_version','events','event_providers','accounts','account_identities','account_credentials','auth_flows','auth_rate_limits','oauth_codes','oauth_grants','oauth_refresh_history','agent_drafts','event_snapshots','saved_events','event_interests','event_recommendations','discussion_posts','post_helpful','discussion_same_question','discussion_follows','discussion_notifications','discussion_notification_posts','helpful_notifications','recommendation_feed_events','recommendation_activity','account_roles','account_role_events','moderation_reports','moderation_decisions','moderation_appeals','artists','artist_providers','venues','venue_providers','artist_follows','venue_follows','event_history_state','event_observations','collection_tasks','collection_runs','collection_pages','collection_run_events','collection_known_events','provider_budgets','passport_goals','picks','pick_notifications') AND engine = 'InnoDB'`).Scan(&count)
 	if err != nil {
 		return safeError("schema validation", err)
 	}
@@ -207,7 +209,7 @@ func (p *Pool) validateSchema(ctx context.Context) error {
 	if err := p.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('event_reminders','reminder_jobs','reminder_dispatch','live_recommendation_activity') AND engine='InnoDB'`).Scan(&reminderCount); err != nil {
 		return safeError("schema validation", err)
 	}
-	if count != 46 || reminderCount != 4 {
+	if count != 48 || reminderCount != 4 {
 		return fmt.Errorf("database schema requires InnoDB tables")
 	}
 	return nil

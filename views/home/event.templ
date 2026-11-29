@@ -223,7 +223,7 @@ templ EventScheduleNotice(status string) {
 templ EventParticipation(page EventPage, noteID string) {
 	<section class="event-participation" aria-labelledby={ noteID + "-heading" }>
 		<h2 id={ noteID + "-heading" } class="sr-only">Your plans</h2>
-		if page.Interests.Enabled || page.Recommendations.Enabled || page.Saves.Reminders {
+		if page.Interests.Enabled || page.Recommendations.Enabled || page.Saves.Reminders || page.Saves.Picks {
 			<div class="event-action-group" data-event-actions>
 				<div class="event-actions">
 					@InterestControl(page.Detail.Item.ID, page.Detail.Item.Name, page.Interests, page.ActionReturnURL)
@@ -232,6 +232,12 @@ templ EventParticipation(page EventPage, noteID string) {
 						<span>Recommend</span>
 					}
 					@ReminderControl(page.Detail.Item.ID, page.Detail.Item.Name, page.Saves)
+					if page.Saves.Picks {
+						@button.Button(button.Props{Href: NewPickURL(page.Detail.Item.ID, ""), Variant: button.VariantOutline, Class: "button-quiet"}) {
+							@layouts.Icon("send")
+							<span>Pick for a friend</span>
+						}
+					}
 				</div>
 				@InterestFeedback()
 			</div>
@@ -240,7 +246,7 @@ templ EventParticipation(page EventPage, noteID string) {
 		@AttendanceControl(page.Detail.Item, page.Interests, page.ActionReturnURL, sectionURL(page, "discussion"))
 		<p id={ noteID } class="participation-note">
 			if page.Saves.Enabled {
-				Saves and reminders are private. Interest counts are public; your name appears only if you choose Public, and Going and Went follow that choice. Recommendations are public. Going and Went are self-reported; none of these reserve tickets or confirm attendance.
+				Saves and reminders are private. Interest counts are public; your name appears only if you choose Public, and Going and Went follow that choice. Recommendations are public; a pick goes privately to one friend. Going and Went are self-reported; none of these reserve tickets or confirm attendance.
 			} else {
 				Saving and Interested require accounts to be enabled.
 			}

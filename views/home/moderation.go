@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/sonastea/ticketopia/internal/discussions"
 	"github.com/sonastea/ticketopia/internal/moderation"
@@ -104,6 +105,17 @@ type decisionChoice struct{ Value, Label, Effect string }
 
 // decisionChoices lists the actions this case allows, each with what it does.
 func decisionChoices(c moderation.Case) []decisionChoice {
+	if k := c.Pick; k != nil {
+		choices := []decisionChoice{}
+		if !k.Hidden {
+			choices = append(choices, decisionChoice{"keep", "Keep it", "The reason stays visible to its recipient. People with pending reports see your reason; the sender is not notified."})
+		}
+		choices = append(choices, decisionChoice{"hide", ternary(k.Hidden, "Keep it hidden", "Hide it"), "Its reason is withheld from the recipient; the show stays. The sender and people with pending reports see your reason, and the sender can ask for another review."})
+		if k.Hidden {
+			choices = append(choices, decisionChoice{"restore", "Restore it", "The reason is visible to its recipient again. The sender and people with pending reports see your reason."})
+		}
+		return choices
+	}
 	choices := []decisionChoice{}
 	if !c.Post.Hidden {
 		choices = append(choices, decisionChoice{"keep", "Keep it", "The contribution stays as it is. People with pending reports see your reason; the author is not notified."})
@@ -121,13 +133,34 @@ func decisionChoices(c moderation.Case) []decisionChoice {
 	return choices
 }
 
-func moderationAction(value string) string {
+func moderationAction(kind, value string) string {
+	subject := ternary(kind == moderation.SubjectPick, "Pick", "Contribution")
 	switch value {
 	case "hide":
-		return "Contribution hidden"
+		return subject + " hidden"
 	case "restore":
-		return "Contribution restored"
+		return subject + " restored"
 	default:
-		return "Contribution kept"
+		return subject + " kept"
 	}
+}
+
+// PickCaseURL is a pick's moderation case.
+func PickCaseURL(id string) string { return "/moderation/picks/" + id }
+
+// caseURL is a case's own page, where its decision form posts.
+func caseURL(c moderation.Case) string {
+	if c.Pick != nil {
+		return PickCaseURL(c.Pick.ID)
+	}
+	return "/moderation/posts/" + c.Post.ID
+}
+
+// caseUpdatedAt is the time a decision must name: a post's last edit, or a
+// pick's sending (its reason never changes).
+func caseUpdatedAt(c moderation.Case) time.Time {
+	if c.Pick != nil {
+		return c.Pick.CreatedAt
+	}
+	return c.Post.UpdatedAt
 }

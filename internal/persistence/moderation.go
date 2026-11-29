@@ -33,7 +33,7 @@ func (r *ModerationRepository) IsModerator(ctx context.Context, who string) (boo
 
 const eventNameColumn = `COALESCE(JSON_UNQUOTE(JSON_EXTRACT(e.snapshot,'$.name')),'')`
 const outcomeJoin = ` FROM moderation_decisions d JOIN discussion_posts p ON p.post_id=d.post_id JOIN event_snapshots e ON e.event_id=p.event_id`
-const outcomeColumns = `d.decision_id,d.post_id,p.event_id,` + eventNameColumn + `,COALESCE(p.root_id,p.post_id),p.created_at,d.action,d.reason,d.created_at,
+const outcomeColumns = `d.decision_id,COALESCE(d.post_id,''),COALESCE(d.pick_id,''),p.event_id,` + eventNameColumn + `,COALESCE(p.root_id,p.post_id),p.created_at,d.action,d.reason,d.created_at,
  EXISTS(SELECT 1 FROM moderation_appeals ap WHERE ap.decision_id=d.decision_id),
  EXISTS(SELECT 1 FROM moderation_appeals ap WHERE ap.decision_id=d.decision_id AND ap.reviewed_by IS NOT NULL),
  (d.action='hide' AND p.hidden_at IS NOT NULL AND p.removed_at IS NULL
@@ -41,7 +41,7 @@ const outcomeColumns = `d.decision_id,d.post_id,p.event_id,` + eventNameColumn +
  AND NOT EXISTS(SELECT 1 FROM moderation_decisions newer WHERE newer.post_id=d.post_id AND (newer.created_at>d.created_at OR (newer.created_at=d.created_at AND newer.decision_id>d.decision_id))))`
 
 func outcomeTargets(o *moderation.Outcome) []any {
-	return []any{&o.ID, &o.PostID, &o.EventID, &o.EventName, &o.ThreadID, &o.PostCreatedAt, &o.Action, &o.Reason, &o.CreatedAt, &o.Appealed, &o.AppealReviewed, &o.CanAppeal}
+	return []any{&o.ID, &o.PostID, &o.PickID, &o.EventID, &o.EventName, &o.ThreadID, &o.PostCreatedAt, &o.Action, &o.Reason, &o.CreatedAt, &o.Appealed, &o.AppealReviewed, &o.CanAppeal}
 }
 
 func scanOutcome(row interface{ Scan(...any) error }) (moderation.Outcome, error) {
@@ -53,10 +53,18 @@ func scanOutcome(row interface{ Scan(...any) error }) (moderation.Outcome, error
 	if err != nil {
 		return o, safeError("moderation outcome", err)
 	}
+	o.Kind = subjectKind(o.PickID)
 	return o, nil
 }
 
-const reportColumns = `r.report_id,r.post_id,p.event_id,` + eventNameColumn + `,COALESCE(p.root_id,p.post_id),p.created_at,r.reason,r.context,r.created_at,
+func subjectKind(pick string) string {
+	if pick != "" {
+		return moderation.SubjectPick
+	}
+	return moderation.SubjectPost
+}
+
+const reportColumns = `r.report_id,COALESCE(r.post_id,''),COALESCE(r.pick_id,''),p.event_id,` + eventNameColumn + `,COALESCE(p.root_id,p.post_id),p.created_at,r.reason,r.context,r.created_at,
  COALESCE(d.decision_id,''),COALESCE(d.action,''),COALESCE(d.reason,''),d.created_at,
  EXISTS(SELECT 1 FROM moderation_appeals ap WHERE ap.decision_id=d.decision_id),
  EXISTS(SELECT 1 FROM moderation_appeals ap WHERE ap.decision_id=d.decision_id AND ap.reviewed_by IS NOT NULL)`
@@ -66,13 +74,14 @@ func scanReport(row interface{ Scan(...any) error }) (moderation.Report, error) 
 	var r moderation.Report
 	var o moderation.Outcome
 	var at sql.NullTime
-	err := row.Scan(&r.ID, &r.PostID, &r.EventID, &r.EventName, &r.ThreadID, &r.PostCreatedAt, &r.Reason, &r.Context, &r.CreatedAt, &o.ID, &o.Action, &o.Reason, &at, &o.Appealed, &o.AppealReviewed)
+	err := row.Scan(&r.ID, &r.PostID, &r.PickID, &r.EventID, &r.EventName, &r.ThreadID, &r.PostCreatedAt, &r.Reason, &r.Context, &r.CreatedAt, &o.ID, &o.Action, &o.Reason, &at, &o.Appealed, &o.AppealReviewed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return r, moderation.ErrNotFound
 	}
 	if err != nil {
 		return r, safeError("private report read", err)
 	}
+	r.Kind = subjectKind(r.PickID)
 	if o.ID != "" {
 		o.PostID, o.EventID, o.ThreadID, o.CreatedAt = r.PostID, r.EventID, r.ThreadID, at.Time
 		r.Outcome = &moderation.Resolution{Action: o.Action, Reason: o.Reason, CreatedAt: o.CreatedAt}
@@ -135,19 +144,30 @@ func (r *ModerationRepository) Reports(ctx context.Context, who string, q modera
 	if err != nil {
 		return nil, safeError("private report collection", err)
 	}
-	defer rows.Close()
 	items := []moderation.Report{}
 	for rows.Next() {
 		v, err := scanReport(rows)
 		if err != nil {
+			rows.Close()
 			return nil, err
 		}
 		items = append(items, v)
 	}
-	if err = rows.Err(); err != nil {
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
 		return nil, safeError("private report collection", err)
 	}
-	return items, nil
+	// Pick reports read their own keyset page; the merge keeps Limit+1.
+	err = queryRowsTx(ctx, r.db, `SELECT `+pickReportColumns+pickReportJoin+` WHERE r.reporter_id=?`+after+` ORDER BY r.created_at DESC,r.report_id DESC LIMIT ?`, args, func(rows *sql.Rows) error {
+		v, err := scanReport(rows)
+		items = append(items, v)
+		return err
+	})
+	if err != nil {
+		return nil, safeError("private report collection", err)
+	}
+	return newestFirst(items, q.Limit+1, func(v moderation.Report) (time.Time, string) { return v.CreatedAt, v.ID }), nil
 }
 func (r *ModerationRepository) Outcomes(ctx context.Context, who string, q moderation.Query) ([]moderation.Outcome, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.timeout)
@@ -155,23 +175,18 @@ func (r *ModerationRepository) Outcomes(ctx context.Context, who string, q moder
 	after, args := reviewAfter("d", "decision_id", q)
 	args = append([]any{who}, args...)
 	args = append(args, q.Limit+1)
-	rows, err := r.db.QueryContext(ctx, `SELECT `+outcomeColumns+outcomeJoin+` WHERE p.account_id=? AND d.action<>'keep'`+after+` ORDER BY d.created_at DESC,d.decision_id DESC LIMIT ?`, args...)
-	if err != nil {
-		return nil, safeError("author outcomes", err)
-	}
-	defer rows.Close()
 	items := []moderation.Outcome{}
-	for rows.Next() {
-		v, err := scanOutcome(rows)
+	for _, query := range []string{outcomeColumns + outcomeJoin + ` WHERE p.account_id=?`, pickOutcomeColumns + pickOutcomeJoin + ` WHERE k.account_id=?`} {
+		err := queryRowsTx(ctx, r.db, `SELECT `+query+` AND d.action<>'keep'`+after+` ORDER BY d.created_at DESC,d.decision_id DESC LIMIT ?`, args, func(rows *sql.Rows) error {
+			v, err := scanOutcome(rows)
+			items = append(items, v)
+			return err
+		})
 		if err != nil {
-			return nil, err
+			return nil, safeError("author outcomes", err)
 		}
-		items = append(items, v)
 	}
-	if err = rows.Err(); err != nil {
-		return nil, safeError("author outcomes", err)
-	}
-	return items, nil
+	return newestFirst(items, q.Limit+1, func(v moderation.Outcome) (time.Time, string) { return v.CreatedAt, v.ID }), nil
 }
 
 const pendingReports = `(SELECT COUNT(*) FROM moderation_reports r WHERE r.post_id=p.post_id AND r.decision_id IS NULL)`
@@ -205,7 +220,7 @@ func (r *ModerationRepository) Queue(ctx context.Context, who string, q moderati
 			rows.Close()
 			return nil, safeError("moderation queue", err)
 		}
-		v.PendingReasons, v.LastAction = []moderation.ReasonCount{}, action.String
+		v.Kind, v.PendingReasons, v.LastAction = moderation.SubjectPost, []moderation.ReasonCount{}, action.String
 		items = append(items, v)
 	}
 	err = rows.Err()
@@ -227,7 +242,11 @@ func (r *ModerationRepository) Queue(ctx context.Context, who string, q moderati
 	for i := range items {
 		items[i].Post = posts[items[i].Post.ID]
 	}
-	return items, nil
+	pickItems, err := r.pickQueue(ctx, who, q)
+	if err != nil {
+		return nil, err
+	}
+	return newestFirst(append(items, pickItems...), q.Limit+1, func(v moderation.QueueItem) (time.Time, string) { return v.SubjectCreatedAt(), v.SubjectID() }), nil
 }
 
 // queueSummaries adds each page item's pending reasons (counted per fixed
@@ -289,15 +308,22 @@ func (r *ModerationRepository) PendingCases(ctx context.Context, who string) (in
 	ctx, cancel := context.WithTimeout(ctx, r.timeout)
 	defer cancel()
 	var n int
-	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM (SELECT DISTINCT x.post_id FROM (
- SELECT r.post_id FROM moderation_reports r WHERE r.decision_id IS NULL
+	// Each subject's count stops at the cap on its own; the sum is capped too.
+	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM ((SELECT DISTINCT x.post_id id FROM (
+ SELECT r.post_id FROM moderation_reports r WHERE r.decision_id IS NULL AND r.post_id IS NOT NULL
  UNION ALL
- SELECT d.post_id FROM moderation_appeals ap JOIN moderation_decisions d ON d.decision_id=ap.decision_id WHERE ap.reviewed_by IS NULL
-) x JOIN discussion_posts p ON p.post_id=x.post_id WHERE p.account_id<>? LIMIT ?) c`, who, moderation.MaxPendingCount).Scan(&n)
+ SELECT d.post_id FROM moderation_appeals ap JOIN moderation_decisions d ON d.decision_id=ap.decision_id WHERE ap.reviewed_by IS NULL AND d.post_id IS NOT NULL
+) x JOIN discussion_posts p ON p.post_id=x.post_id WHERE p.account_id<>? LIMIT ?)
+ UNION ALL
+ (SELECT DISTINCT y.pick_id FROM (
+ SELECT r.pick_id FROM moderation_reports r WHERE r.decision_id IS NULL AND r.pick_id IS NOT NULL
+ UNION ALL
+ SELECT d.pick_id FROM moderation_appeals ap JOIN moderation_decisions d ON d.decision_id=ap.decision_id WHERE ap.reviewed_by IS NULL AND d.pick_id IS NOT NULL
+) y JOIN picks k ON k.pick_id=y.pick_id WHERE k.account_id<>? LIMIT ?)) c`, who, moderation.MaxPendingCount, who, moderation.MaxPendingCount).Scan(&n)
 	if err != nil {
 		return 0, safeError("pending moderation cases", err)
 	}
-	return n, nil
+	return min(n, moderation.MaxPendingCount), nil
 }
 
 func reviewAfter(alias, id string, q moderation.Query) (string, []any) {
@@ -327,7 +353,7 @@ func (r *ModerationRepository) Case(ctx context.Context, who, post string, q mod
 	if author == who {
 		return moderation.Case{}, moderation.ErrForbidden
 	}
-	c := moderation.Case{Reports: []moderation.ReviewReport{}, Decisions: []moderation.Decision{}, Appeals: []moderation.Appeal{}}
+	c := moderation.Case{Kind: moderation.SubjectPost, Reports: []moderation.ReviewReport{}, Decisions: []moderation.Decision{}, Appeals: []moderation.Appeal{}}
 	c.Post, err = readPost(ctx, tx, "", post)
 	if err != nil {
 		return c, err
@@ -348,7 +374,7 @@ func (r *ModerationRepository) Case(ctx context.Context, who, post string, q mod
 		if err != nil {
 			break
 		}
-		v.PostID, v.EventID, v.ThreadID = post, c.Post.EventID, c.Post.ThreadID
+		v.Kind, v.PostID, v.EventID, v.ThreadID = moderation.SubjectPost, post, c.Post.EventID, c.Post.ThreadID
 		v.EventName, v.PostCreatedAt = c.Post.Event.Name, c.Post.CreatedAt
 		c.Reports = append(c.Reports, v)
 	}
@@ -503,7 +529,7 @@ func (r *ModerationRepository) Appeal(ctx context.Context, who, decision, text s
 	var post string
 	err = tx.QueryRowContext(ctx, `SELECT d.post_id FROM moderation_decisions d JOIN discussion_posts p ON p.post_id=d.post_id WHERE d.decision_id=? AND p.account_id=? AND d.action='hide'`, decision, who).Scan(&post)
 	if errors.Is(err, sql.ErrNoRows) {
-		return moderation.ErrNotFound
+		return appealPick(ctx, tx, who, decision, text)
 	}
 	if err != nil {
 		return safeError("appeal write", err)

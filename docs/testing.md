@@ -146,6 +146,12 @@ make review-server scenario=event-edge-cases
   Discover, with tips, a reply and Helpful marks. That event's **Questions &
   tips** (`venue_tips_event`) shows "From past shows at this venue", and a past
   show (`past_show`) offers after-show prompts.
+- `pick-swaps`: resumes owner and other notifications and fills
+  [pick swaps](picks.md): the owner's pick that other saved, with other's pick
+  back waiting for the owner (`pick_back`); an open link from other for the
+  owner to claim (`pick_link`); the owner's own open link (`owner_pick_link`);
+  and a pick from other that the owner reported, in the moderator's queue
+  (`moderation_pick`).
 - `discovery-passport`: fills the owner's private [passport](passport.md)
   (`passport`, `/me/passport`): a past show marked Went (`past_went`) at the
   first venue, which the owner also follows so it has a profile, and a next

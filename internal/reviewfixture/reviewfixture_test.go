@@ -127,6 +127,8 @@ func TestMariaDBScenarios(t *testing.T) {
 						want = http.StatusUnauthorized
 					case who == "" && key == "passport":
 						want = http.StatusSeeOther
+					case name == "pick-swaps":
+						want = pickPathStatus(key, who)
 					}
 					request, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, m.BaseURL+path, nil)
 					if cookie != nil {
@@ -175,6 +177,28 @@ func TestMariaDBScenarios(t *testing.T) {
 				}
 				if body := get(t, m, "owner", m.ScenarioPaths["past_show"]); !strings.Contains(body, "Tip for the next visitor") {
 					t.Error("past show lacks after-show starters")
+				}
+			}
+			if name == "pick-swaps" {
+				// The owner sees the swap and its updates; a pick stays between
+				// its two people, and the reported pick waits for a moderator.
+				body := get(t, m, "owner", "/me/picks")
+				for _, want := range []string{"Sam picked one back for you", "Late show at the club"} {
+					if !strings.Contains(body, want) {
+						t.Errorf("owner picks lack %q", want)
+					}
+				}
+				if body := get(t, m, "owner", "/me/notifications"); !strings.Contains(body, "Sam reacted to your pick: Saved it") || !strings.Contains(body, "Sam sent you a pick back") {
+					t.Error("owner notifications lack pick updates")
+				}
+				if body := get(t, m, "owner", m.ScenarioPaths["pick_link"]); !strings.Contains(body, "spare seat") || !strings.Contains(body, "A pick from Sam") {
+					t.Error("owner can't open the link from Sam")
+				}
+				if body := get(t, m, "moderator", "/moderation"); !strings.Contains(body, "Pick on ") {
+					t.Error("the reported pick is not in the moderator's queue")
+				}
+				if body := get(t, m, "owner", "/me/reports"); !strings.Contains(body, "Reported pick") {
+					t.Error("the owner's pick report is missing")
 				}
 			}
 			if name == "discovery-passport" {
@@ -630,4 +654,23 @@ func checkMembers(t *testing.T, m Manifest) {
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("member save form: %d", response.StatusCode)
 	}
+}
+
+// pickPathStatus is what each account gets for the pick scenario's pages:
+// signed out, sign-in; a pick between owner and other, 404 for anyone else;
+// the moderator's pick case, 403 for people who aren't moderators.
+func pickPathStatus(key, who string) int {
+	switch {
+	case key == "notifications" && who == "":
+		return http.StatusUnauthorized
+	case key == "moderation_pick" && who == "":
+		return http.StatusSeeOther
+	case key == "moderation_pick" && who != "moderator":
+		return http.StatusForbidden
+	case who == "" && key != "discover" && key != "event" && key != "discussion":
+		return http.StatusSeeOther
+	case key == "pick_back" && who == "moderator":
+		return http.StatusNotFound
+	}
+	return http.StatusOK
 }

@@ -40,8 +40,8 @@ func TestMariaDBLocalTestAccountTablesAreComplete(t *testing.T) {
 	defer rows.Close()
 	handled := append(slices.Clone(localTestAccountTables), "accounts", "discussion_posts", "discussion_follows", "discussion_notifications",
 		"post_helpful", "discussion_same_question", "event_reminders", "moderation_reports", "moderation_decisions", "account_roles", "account_role_events",
-		// Cascades from both its post and its account.
-		"helpful_notifications")
+		// Cascade from their post or pick and account.
+		"helpful_notifications", "pick_notifications")
 	for rows.Next() {
 		var table string
 		if err := rows.Scan(&table); err != nil {

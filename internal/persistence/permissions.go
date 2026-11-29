@@ -59,6 +59,8 @@ var runtimeTablePermissions = []struct {
 	{"artist_follows", "", true},
 	{"venue_follows", "", true},
 	{"passport_goals", "name", true},
+	{"picks", "reaction", false},
+	{"pick_notifications", "read_at", false},
 	{"event_search_places", "", true},
 	{"event_search_facets", "", true},
 	{"discovery_scopes", "scope_id", false},

@@ -83,11 +83,13 @@ func eventPresentation(panel bool) string {
 
 type SaveView struct {
 	Reminders bool
-	Enabled   bool
-	SignedIn  bool
-	CSRF      string
-	States    map[string]bool
-	Error     string
+	// Picks offers "Pick for a friend" (private pick swaps).
+	Picks    bool
+	Enabled  bool
+	SignedIn bool
+	CSRF     string
+	States   map[string]bool
+	Error    string
 }
 
 type RecommendationView struct {

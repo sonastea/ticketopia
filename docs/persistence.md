@@ -386,8 +386,14 @@ Recovery is a reviewed operator action, not automatic rollback or a blind retry:
 
 ### Rolling-update compatibility
 
-This binary supports **clean schema version 31 only**. Versions 0–30 and 32+ are rejected.
-Partial schemas/missing columns or non-InnoDB tables fail startup. The v30-to-v31
+This binary supports **clean schema version 32 only**. Versions 0–31 and 33+ are rejected.
+Partial schemas/missing columns or non-InnoDB tables fail startup. The v31-to-v32
+upgrade adds the `picks` and `pick_notifications` tables for [pick swaps](picks.md)
+and makes `moderation_reports.post_id` and `moderation_decisions.post_id`
+nullable beside a new `pick_id` (exactly one is set; existing rows keep their
+post). Drain v31 replicas, migrate, reconcile the new runtime `INSERT, UPDATE`
+grants on `picks` and `pick_notifications` (`deploy/mariadb/runtime-grants.sql`
+or the operator `Grant`s), then start v32. The v30-to-v31
 upgrade adds the `passport_goals` table for the [discovery passport](passport.md)'s
 next discovery (cascading from its account). Drain v30 replicas, migrate,
 reconcile the new runtime `INSERT, UPDATE, DELETE` grant on `passport_goals`

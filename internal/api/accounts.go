@@ -25,6 +25,7 @@ import (
 	"github.com/sonastea/ticketopia/internal/interests"
 	"github.com/sonastea/ticketopia/internal/moderation"
 	"github.com/sonastea/ticketopia/internal/passport"
+	"github.com/sonastea/ticketopia/internal/picks"
 	"github.com/sonastea/ticketopia/internal/radar"
 	"github.com/sonastea/ticketopia/internal/recommendations"
 	"github.com/sonastea/ticketopia/internal/reminders"
@@ -484,6 +485,18 @@ func accountError(err error) (int, string, string, map[string]string) {
 		return 404, "follow_not_found", "This artist, venue or follow couldn't be found. Search again or return to your follows.", nil
 	case errors.Is(err, follows.ErrUnavailable):
 		return 503, "follows_unavailable", "Your follows couldn't load or change. Please try again shortly.", nil
+	case errors.Is(err, picks.ErrNotFound):
+		return 404, "pick_not_found", "This pick isn't available. Once someone reacts to a pick, only they and its sender can open it.", nil
+	case errors.Is(err, picks.ErrClosed):
+		return 410, "pick_closed", "This pick link is closed: its sender withdrew it, it expired after 30 days, or it was hidden before anyone reacted.", nil
+	case errors.Is(err, picks.ErrDailyLimit):
+		return 429, "pick_limit", "You've sent 10 picks in the last 24 hours. Try again later.", nil
+	case errors.Is(err, picks.ErrOpenLimit):
+		return 429, "pick_limit", "You have 5 picks waiting for a reaction. Withdraw one, or wait until someone reacts.", nil
+	case errors.Is(err, picks.ErrPickedBack):
+		return 409, "already_picked_back", "You already sent a pick back for this pick.", nil
+	case errors.Is(err, picks.ErrUnavailable):
+		return 503, "picks_unavailable", "Picks couldn't load or change. Please try again shortly.", nil
 	case errors.Is(err, passport.ErrTargetNotFound):
 		return 404, "discovery_target_not_found", "This venue or genre has no stored listing yet. Choose one from an event, your passport or its suggestions.", nil
 	case errors.Is(err, passport.ErrUnavailable):

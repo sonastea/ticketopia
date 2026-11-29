@@ -69,6 +69,18 @@ following the conversation.
 - **Agents:** may set Helpful with `publish`, which notifies like a person's
   mark. Thank-you notes from the design are not built.
 
+## Pick updates
+
+[Pick swaps](picks.md) add two kinds to the same inbox, newest first with one
+cursor: `pick_reaction` when the recipient of your pick reacts ("Sam reacted to
+your pick: Saved it"), and `pick_back` when someone sends you a pick back. Each
+links to the pick at `/me/picks/{id}`. A changed reaction refreshes its update
+and makes it unread again. An envelope (`pick_notifications`) holds only the
+recipient, pick and kind; the reaction and the other person's live-activity
+first name (else display name) are read from the pick when the inbox loads.
+Pause withholds them as it does replies, and a withdrawn or hidden pick's
+updates disappear.
+
 ## Visibility and privacy
 
 Follows and inboxes are owner-only and `private, no-store`; they never enter public

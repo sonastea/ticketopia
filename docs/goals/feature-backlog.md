@@ -70,8 +70,9 @@ From [event communities](event-communities.md#small-goals-one-at-a-time).
 ## 3. Discovery explorations
 
 - [ ] [Discovery passport and pick swaps](../ideas/discovery-games.md) as a
-  return-visit experiment. The private [discovery passport](../passport.md) is
-  implemented; pick swaps are not.
+  return-visit experiment. The private [discovery passport](../passport.md) and
+  [pick swaps](../picks.md) are implemented; check once pilot participants swap
+  picks and a second exchange happens.
 - [ ] [Venue and price insights](../ideas/venue-insights-and-discovery.md) from
   dated event history, with the documented caveats about partial observations.
   The first [venue profile](../venue-profiles.md) is implemented; check once

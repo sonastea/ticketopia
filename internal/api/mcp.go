@@ -20,6 +20,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/sonastea/ticketopia/internal/accounts"
 	"github.com/sonastea/ticketopia/internal/appmcp"
+	"github.com/sonastea/ticketopia/internal/moderation"
 	"github.com/sonastea/ticketopia/internal/oauth"
 	"golang.org/x/net/idna"
 	"golang.org/x/time/rate"
@@ -87,6 +88,12 @@ func (a *api) mcpRoutes(e *echo.Echo) {
 		}
 		if a.passport != nil {
 			deps.Passport = a.passport
+		}
+		if a.picks != nil {
+			deps.Picks = a.picks
+			if a.moderationEnabled() {
+				deps.PickReports = pickReporter{a}
+			}
 		}
 		if a.follows != nil {
 			deps.Follows, deps.Catalog = a.follows, a.events
@@ -488,4 +495,11 @@ func (l *ipLimiter) sweep(now time.Time) {
 		}
 	}
 	l.clients, l.swept = kept, now
+}
+
+// pickReporter gives report_pick the route's own report path.
+type pickReporter struct{ a *api }
+
+func (r pickReporter) ReportPick(ctx context.Context, who, pick, link, reason, text string) (moderation.Report, bool, error) {
+	return r.a.reportPick(ctx, who, pick, link, reason, text)
 }

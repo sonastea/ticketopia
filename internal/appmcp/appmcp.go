@@ -62,10 +62,13 @@ type Deps struct {
 	Reminders Reminders
 	Radar     Radar
 	// Passport enables my_passport, set_next_discovery and clear_next_discovery.
-	Passport  Passport
-	Follows   Follows
-	Catalog   Catalog
-	Interests Interests
+	Passport Passport
+	// Picks enables the pick swap tools; PickReports adds report_pick.
+	Picks       Picks
+	PickReports PickReports
+	Follows     Follows
+	Catalog     Catalog
+	Interests   Interests
 	// Recommendations and Drafts enable the recommendation and draft tools;
 	// Interests also enables the Interested visibility tools.
 	Recommendations Recommendations
@@ -186,6 +189,8 @@ func NewServer(d Deps) *mcp.Server {
 	addPrivateTools(server, d)
 	addPersonalTools(server, d)
 	addPassportTools(server, d)
+	addPickTools(server, d)
+	addPickTools(server, d)
 	addPublishingTools(server, d)
 	addCommunityTools(server, d)
 	addFollowedTools(server, d)

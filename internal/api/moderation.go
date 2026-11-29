@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/url"
 	"strconv"
@@ -27,8 +28,14 @@ func (a *api) moderationRoutes(e *echo.Echo) {
 	e.GET("/me/moderation", a.ownModerationPage(true))
 	e.POST("/me/moderation/:decision_id/appeal", a.appealPage)
 	e.GET("/moderation", a.moderationQueuePage)
-	e.GET("/moderation/posts/:post_id", a.moderationCasePage)
-	e.POST("/moderation/posts/:post_id", a.moderationCasePage)
+	e.GET("/moderation/posts/:post_id", a.moderationCasePageFor(false))
+	e.POST("/moderation/posts/:post_id", a.moderationCasePageFor(false))
+	// Pick cases are reviewed in the browser only, like every decision.
+	e.POST("/api/v1/picks/:pick_id/reports", a.pickReportHandler)
+	e.GET("/api/v1/moderation/picks/:pick_id", a.moderationPickCaseHandler)
+	e.POST("/api/v1/moderation/picks/:pick_id/decisions", a.moderationPickDecisionHandler)
+	e.GET("/moderation/picks/:pick_id", a.moderationCasePageFor(true))
+	e.POST("/moderation/picks/:pick_id", a.moderationCasePageFor(true))
 }
 func (a *api) moderationEnabled() bool { return a.discussionsEnabled() && a.moderation != nil }
 func (a *api) moderationPrincipal(c echo.Context, browser, write bool) (accounts.Principal, error) {
@@ -268,7 +275,17 @@ func (a *api) moderationQueuePage(c echo.Context) error {
 	}
 	return render(c, 200, home.ModerationQueue(page))
 }
-func (a *api) moderationCasePage(c echo.Context) error {
+
+// moderationCasePageFor serves a post's or a pick's case page and decision.
+func (a *api) moderationCasePageFor(pick bool) echo.HandlerFunc {
+	param, read, decide := "post_id", a.moderation.Case, a.moderation.Decide
+	if pick {
+		param, read, decide = "pick_id", a.moderation.PickCase, a.moderation.DecidePick
+	}
+	return func(c echo.Context) error { return a.moderationCasePage(c, pick, param, read, decide) }
+}
+
+func (a *api) moderationCasePage(c echo.Context, pick bool, param string, read func(context.Context, string, string, url.Values) (moderation.Case, error), decide func(context.Context, string, string, moderation.Review) (moderation.Outcome, error)) error {
 	write := c.Request().Method == "POST"
 	if write {
 		if err := parseBoundedAccountForm(c, 65536, "action", "reason", "notes", "expected_version", "expected_updated_at"); err != nil {
@@ -276,7 +293,15 @@ func (a *api) moderationCasePage(c echo.Context) error {
 		}
 	}
 	v := home.ModerationCasePage{URL: c.Request().URL.RequestURI()}
-	v.Case.Post.ID = c.Param("post_id")
+	id := c.Param(param)
+	placeholder := func() {
+		if pick {
+			v.Case.Pick = &moderation.PickSubject{ID: id}
+		} else {
+			v.Case.Post.ID = id
+		}
+	}
+	placeholder()
 	if write {
 		v.Review = moderation.Review{Action: c.FormValue("action"), Reason: c.FormValue("reason"), Notes: c.FormValue("notes")}
 	}
@@ -307,18 +332,21 @@ func (a *api) moderationCasePage(c echo.Context) error {
 		} else {
 			v.Review.ExpectedVersion = &n
 			v.Review.ExpectedUpdatedAt = at
-			_, err = a.moderation.Decide(c.Request().Context(), p.Account.ID, c.Param("post_id"), v.Review)
+			_, err = decide(c.Request().Context(), p.Account.ID, id, v.Review)
 		}
 		if err == nil {
-			return c.Redirect(303, "/moderation/posts/"+c.Param("post_id"))
+			if pick {
+				return c.Redirect(303, home.PickCaseURL(id))
+			}
+			return c.Redirect(303, "/moderation/posts/"+id)
 		}
 		status, _, v.Error, _ = accountError(err)
 	}
-	v.Case, err = a.moderation.Case(c.Request().Context(), p.Account.ID, c.Param("post_id"), c.QueryParams())
+	v.Case, err = read(c.Request().Context(), p.Account.ID, id, c.QueryParams())
 	if err != nil {
 		if write {
 			status, _, v.Error, _ = accountError(err)
-			v.Case.Post.ID = c.Param("post_id")
+			placeholder()
 			return render(c, status, home.ModerationDraftFailure(v))
 		}
 		return a.moderationPageError(c, err)
@@ -349,7 +377,7 @@ func safeModerationReturn(raw string) string {
 	if len(parts) == 3 && parts[0] == "posts" && parts[2] == "report" && accounts.ValidID(parts[1]) && u.RawQuery == "" {
 		return u.Path
 	}
-	if len(parts) == 3 && parts[0] == "moderation" && parts[1] == "posts" && accounts.ValidID(parts[2]) {
+	if len(parts) == 3 && parts[0] == "moderation" && (parts[1] == "posts" || parts[1] == "picks") && accounts.ValidID(parts[2]) {
 		for k, v := range q {
 			if len(v) != 1 || (k != "limit" && k != "reports_cursor" && k != "decisions_cursor" && k != "appeals_cursor") || (k != "limit" && len(v[0]) > 512) {
 				return "/me"

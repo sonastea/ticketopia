@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+### 2026-11-28 — Pick swaps, schema v32
+
+- Schema 32 adds `picks` and `pick_notifications` (runtime `INSERT, UPDATE`
+  grants to reconcile), and lets moderation reports and decisions name a pick
+  (`pick_id`) instead of a post. See [pick swaps](../picks.md) and
+  [persistence](../persistence.md#rolling-update-compatibility).
+
 ### 2026-11-28 — Discovery passport, schema v31
 
 - Schema 31 adds the `passport_goals` table (one next discovery per account,
@@ -86,12 +93,3 @@
   before dates and remove the duplicate discussion index, with fresh/upgrade/repeat
   migration coverage and unchanged runtime grants.
 - See the [workflow and measurement report](../query-performance.md).
-
-### 2026-10-14 — Indexed community filters, schema v14
-
-- Replace per-read JSON location/category predicates in recommendation feeds and
-  discussion lists/counts with indexed snapshot locations and category facets.
-  Preserve first-venue/per-field fallback, literal/case-insensitive locations,
-  binary categories, deduplication, and winning-snapshot freshness.
-- Backfill existing snapshots/categories; require drained v13 traffic before
-  migration. See [persistence](../persistence.md#durable-identity-boundary).

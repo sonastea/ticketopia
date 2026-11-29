@@ -38,6 +38,10 @@ const (
 	KindReplies = "replies"
 	// KindHelpful is people marking the recipient's own post Helpful.
 	KindHelpful = "helpful"
+	// KindPickReaction is the recipient of the caller's pick reacting to it;
+	// KindPickBack is a pick sent back to the caller (see the picks package).
+	KindPickReaction = "pick_reaction"
+	KindPickBack     = "pick_back"
 )
 
 // MaxHelpfulNames bounds the first names a Helpful update shows.
@@ -45,11 +49,12 @@ const MaxHelpfulNames = 2
 
 type Notification struct {
 	ID string `json:"id"`
-	// Kind is KindReplies or KindHelpful.
+	// Kind is KindReplies, KindHelpful, KindPickReaction or KindPickBack.
+	// Pick updates have PickID and no thread or post.
 	Kind      string `json:"kind"`
 	EventID   string `json:"event_id"`
-	ThreadID  string `json:"thread_id"`
-	PostID    string `json:"post_id"`
+	ThreadID  string `json:"thread_id,omitempty"`
+	PostID    string `json:"post_id,omitempty"`
 	EventName string `json:"event_name"`
 	// ReplyCount is the visible replies a replies update holds; 0 for Helpful.
 	ReplyCount int `json:"reply_count"`
@@ -61,7 +66,13 @@ type Notification struct {
 	HelpfulNames []string `json:"helpful_names,omitempty"`
 	// Reply is true when a Helpful update's post is a reply, not a question
 	// or tip.
-	Reply       bool      `json:"reply,omitempty"`
+	Reply bool `json:"reply,omitempty"`
+	// PickID, Reaction and From describe a pick update: the pick, its
+	// current reaction (saved, not_for_me or went), and the other person's
+	// live-activity first name, else display name.
+	PickID      string    `json:"pick_id,omitempty"`
+	Reaction    string    `json:"reaction,omitempty"`
+	From        string    `json:"from,omitempty"`
 	AvailableAt time.Time `json:"available_at"`
 	Read        bool      `json:"read"`
 	URL         string    `json:"url"`
@@ -216,6 +227,10 @@ func (s *Service) Notifications(ctx context.Context, who string, values url.Valu
 	}
 	for i := range items {
 		n := &items[i]
+		if n.PickID != "" {
+			n.URL = "/me/picks/" + n.PickID
+			continue
+		}
 		n.URL = "/events/" + url.PathEscape(n.EventID) + "/discussions/" + n.ThreadID + "?" + url.Values{"post_id": {n.PostID}}.Encode() + "#post-" + n.PostID
 	}
 	return page(items, q, scope, func(n Notification) (time.Time, string) { return n.AvailableAt, n.ID }), nil

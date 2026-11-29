@@ -98,6 +98,8 @@ their status; they describe intended work rather than available features.
   follow/unfollow, durable owner-only collections and equivalent APIs.
 - [Venue profiles](venue-profiles.md): public venue pages and API with
   upcoming shows, genre mix and first-observed advertised prices.
+- [Pick swaps](picks.md): one show sent to one friend with a reason, as a private
+  link; fixed reactions, one pick back, reporting through moderation.
 - [Discovery passport](passport.md): a private record of the distinct venues and
   genres you explored, discovered, saved or attended, with an optional next discovery.
 - [Reliable event history](event-history.md): durable artist/venue catalogs,
