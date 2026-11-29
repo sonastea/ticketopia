@@ -153,6 +153,7 @@ func Execute(ctx context.Context) int {
 				options = append(options, api.WithReminders(reminderRepository))
 			}
 			options = append(options, api.WithRadar(pool.Radar(), providerConfig.FreshFor))
+			options = append(options, api.WithPassport(pool.Passport(), providerConfig.FreshFor))
 			options = append(options, api.WithFollows(pool.Follows()))
 			options = append(options, api.WithEventInterests(pool.Interests()))
 			recommendations := pool.Recommendations()

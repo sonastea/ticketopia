@@ -25,7 +25,7 @@ var ErrLocalTestAudited = errors.New("a local test account has moderation or rol
 // posts and their dependents. A test keeps the list complete.
 var localTestAccountTables = []string{
 	"live_recommendation_activity", "event_recommendations", "recommendation_activity",
-	"event_interests", "saved_events", "artist_follows", "venue_follows",
+	"event_interests", "saved_events", "artist_follows", "venue_follows", "passport_goals",
 	"agent_drafts", "oauth_codes", "oauth_grants", "account_credentials", "account_identities",
 }
 

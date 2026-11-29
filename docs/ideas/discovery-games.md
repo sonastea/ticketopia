@@ -1,7 +1,8 @@
 # Discovery games and social reasons to return
 
 Status: Product hypotheses. These are choices to explore, not a committed
-feature list. Start from the small goals in
+feature list. The [discovery passport](../passport.md) is implemented
+(2026-11-28); pick swaps and the other ideas are not. Start from the small goals in
 [personal radar and reminders](../goals/personal-radar.md) and the core
 [positive event communities](../goals/event-communities.md).
 

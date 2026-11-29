@@ -4,6 +4,12 @@
 
 ## Unreleased
 
+### 2026-11-28 — Passport tools
+
+- `my_passport` reads the caller's private discovery passport;
+  `set_next_discovery` and `clear_next_discovery` (`write`) change its next
+  discovery. None publish. See [discovery passport](../passport.md).
+
 ### 2026-11-28 — `set_attendance`
 
 - `set_attendance` marks the caller's own choice Going or Went (or back to
@@ -87,11 +93,3 @@
   `discard_draft` reports `discarded: false` when nothing was pending and names
   a malformed `draft_id`; on `/me/drafts`, discarding a draft that isn't pending
   answers 404, as publishing does.
-
-### 2026-11-15 — Signed-in discussion and preference tools
-
-- Add signed-in tools for account routes that had none, each calling the
-  route's service method: `my_followed_discussions`, `my_notifications` and
-  `my_preferences` (`read`), and `mark_notification_read`, `follow_discussion`
-  and `unfollow_discussion` (`write`). See
-  [tools](../app-mcp.md#tools).

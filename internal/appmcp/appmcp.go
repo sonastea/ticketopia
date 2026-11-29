@@ -61,6 +61,8 @@ type Deps struct {
 	Saved     Saved
 	Reminders Reminders
 	Radar     Radar
+	// Passport enables my_passport, set_next_discovery and clear_next_discovery.
+	Passport  Passport
 	Follows   Follows
 	Catalog   Catalog
 	Interests Interests
@@ -183,6 +185,7 @@ func NewServer(d Deps) *mcp.Server {
 	}
 	addPrivateTools(server, d)
 	addPersonalTools(server, d)
+	addPassportTools(server, d)
 	addPublishingTools(server, d)
 	addCommunityTools(server, d)
 	addFollowedTools(server, d)

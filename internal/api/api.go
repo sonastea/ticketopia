@@ -32,6 +32,7 @@ import (
 	"github.com/sonastea/ticketopia/internal/models"
 	"github.com/sonastea/ticketopia/internal/moderation"
 	"github.com/sonastea/ticketopia/internal/oauth"
+	"github.com/sonastea/ticketopia/internal/passport"
 	"github.com/sonastea/ticketopia/internal/radar"
 	"github.com/sonastea/ticketopia/internal/recommendations"
 	"github.com/sonastea/ticketopia/internal/reminders"
@@ -61,6 +62,7 @@ type api struct {
 	saved             *saved.Service
 	follows           *follows.Service
 	radar             *radar.Service
+	passport          *passport.Service
 	interests         *interests.Service
 	recommendations   *recommendations.Service
 	drafts            *drafts.Service
@@ -161,6 +163,14 @@ func WithFollows(repository follows.Repository) Option {
 
 func WithRadar(repository radar.Repository, freshFor time.Duration) Option {
 	return func(a *api) { a.radar = radar.New(repository, a.events, freshFor) }
+}
+
+// WithPassport serves the private discovery passport, read from the person's
+// own records; freshFor marks its upcoming listings last-known as Discover does.
+func WithPassport(repository passport.Repository, freshFor time.Duration) Option {
+	return func(a *api) {
+		a.passport = passport.New(repository, freshFor).WithClock(func() time.Time { return a.clock() })
+	}
 }
 
 func WithAccounts(config accounts.Config, service *accounts.Service) Option {
@@ -265,6 +275,7 @@ func (a *api) Routes() *echo.Echo {
 	a.reminderRoutes(e)
 	a.followRoutes(e)
 	a.radarRoutes(e)
+	a.passportRoutes(e)
 	a.interestRoutes(e)
 	a.recommendationRoutes(e)
 	a.draftRoutes(e)

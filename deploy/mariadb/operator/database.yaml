@@ -636,6 +636,19 @@ spec:
 ---
 apiVersion: k8s.mariadb.com/v1alpha1
 kind: Grant
+metadata: {name: ticketopia-runtime-passport-goals, namespace: ticketopia}
+spec:
+  mariaDbRef: {name: ticketopia-db}
+  privileges: [INSERT, UPDATE, DELETE]
+  database: ticketopia
+  table: passport_goals
+  username: ticketopia_runtime
+  host: "%"
+  grantOption: false
+  cleanupPolicy: Skip
+---
+apiVersion: k8s.mariadb.com/v1alpha1
+kind: Grant
 metadata: {name: ticketopia-runtime-artist-providers, namespace: ticketopia}
 spec:
   mariaDbRef: {name: ticketopia-db}

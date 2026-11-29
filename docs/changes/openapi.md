@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+### 2026-11-28 — Discovery passport, contract v1.37.0
+
+- `GET /api/v1/me/passport` returns the owner's private `Passport`;
+  `PUT`/`DELETE /api/v1/me/passport/next` set or clear the next discovery. Adds
+  the `passport_unavailable` and `discovery_target_not_found` problem codes.
+  See [discovery passport](../passport.md).
+
 ### 2026-11-28 — Going and Went, contract v1.36.0
 
 - Interest writes accept `stage` (`interested`, `going`, `went`); items,
@@ -87,10 +94,3 @@
   the text, and for removed or hidden posts. Clients should show both beside
   the author as plain text. No route changes; agent tools (`/mcp`) never post
   directly, though API tokens remain full account credentials on `/api/v1`.
-
-### 2026-11-15 — Notification not-found code, contract v1.26.0
-
-- `PUT /api/v1/me/notifications/{notification_id}/read` answers 404
-  `notification_not_found` ("This notification couldn't be found.") instead of
-  `post_not_found`, and a malformed ID names `notification_id` in `fields`.
-  Add the `NotificationNotFound` response and problem code.

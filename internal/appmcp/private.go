@@ -41,7 +41,7 @@ const (
 var SignedInTools = map[string]string{
 	"my_saved_events": ScopeRead, "save_event": ScopeWrite, "unsave_event": ScopeWrite,
 	"my_reminders": ScopeRead, "set_reminder": ScopeWrite, "stop_reminder": ScopeWrite,
-	"my_radar":     ScopeRead,
+	"my_radar": ScopeRead, "my_passport": ScopeRead, "set_next_discovery": ScopeWrite, "clear_next_discovery": ScopeWrite,
 	"find_artists": ScopeRead, "find_venues": ScopeRead, "my_follows": ScopeRead,
 	"follow_artist_or_venue": ScopeWrite, "unfollow_artist_or_venue": ScopeWrite,
 	"my_interested_events": ScopeRead, "mark_interested": ScopeWrite, "unmark_interested": ScopeWrite, "set_attendance": ScopeWrite,

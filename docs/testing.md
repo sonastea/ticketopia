@@ -146,6 +146,12 @@ make review-server scenario=event-edge-cases
   Discover, with tips, a reply and Helpful marks. That event's **Questions &
   tips** (`venue_tips_event`) shows "From past shows at this venue", and a past
   show (`past_show`) offers after-show prompts.
+- `discovery-passport`: fills the owner's private [passport](passport.md)
+  (`passport`, `/me/passport`): a past show marked Went (`past_went`) at the
+  first venue, which the owner also follows so it has a profile, and a next
+  discovery at a new venue with a three-date run. Another account saves upcoming
+  listings at three new Chicago venues, so they appear only as the owner's
+  suggestions; clear the next discovery to see them.
 - `helpful-updates`: resumes the owner's notifications and delivers two Helpful
   updates, on the owner's baseline answer and question, at
   `helpful_notifications` (`/me/notifications`). Each names two opted-in first

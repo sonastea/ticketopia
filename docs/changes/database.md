@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+### 2026-11-28 — Discovery passport, schema v31
+
+- Schema 31 adds the `passport_goals` table (one next discovery per account,
+  cascading from it), with a runtime `INSERT, UPDATE, DELETE` grant to
+  reconcile. See [discovery passport](../passport.md) and
+  [persistence](../persistence.md#rolling-update-compatibility).
+
 ### 2026-11-28 — Going and Went, schema v30
 
 - Schema 30 adds `event_interests.stage` (default `interested`) and

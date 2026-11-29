@@ -85,6 +85,9 @@ func (a *api) mcpRoutes(e *echo.Echo) {
 		if a.radar != nil {
 			deps.Radar = a.radar
 		}
+		if a.passport != nil {
+			deps.Passport = a.passport
+		}
 		if a.follows != nil {
 			deps.Follows, deps.Catalog = a.follows, a.events
 			deps.DescribeCatalog = describeCatalogForAgents

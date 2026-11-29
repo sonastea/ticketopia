@@ -3086,6 +3086,35 @@ html:has(.filter-sheet:modal) {
   .venue-genre-bar > span { background: CanvasText; }
 }
 
+/* Discovery passport: the next discovery first, then venues and genres as
+   plain lists. Levels are words in a quiet outlined tag, never colour alone. */
+.passport-goal { display: grid; gap: .25rem; justify-items: start; padding: 1.25rem; }
+.passport-goal h3 { margin: 0; font-size: 1.25rem; }
+.passport-goal > p { margin: 0; }
+.passport-goal-kind { color: var(--muted); font-size: .8125rem; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; }
+.passport-goal-level { margin-block-start: .25rem; }
+.passport-level { display: inline-block; padding-block: .125rem; padding-inline: .5rem; border: 1px solid var(--line); border-radius: .4rem; background: var(--surface); color: var(--muted-warm); font-size: .8125rem; font-weight: 700; }
+.passport-level[data-level="saved"] { border-color: color-mix(in oklch, var(--brand) 40%, var(--line)); color: var(--brand); }
+.passport-level[data-level="attended"] { border-color: color-mix(in oklch, var(--success) 45%, var(--line)); background: color-mix(in oklch, var(--success) 8%, var(--surface)); color: var(--success); }
+.passport-goal-actions { align-items: center; }
+.passport-link { display: inline-flex; align-items: center; min-block-size: 2.75rem; min-inline-size: 2.75rem; }
+.passport-suggestions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem 2.5rem; }
+.passport-suggestion-group { display: grid; gap: .25rem; align-content: start; min-inline-size: 0; }
+.passport-suggestion-group h3 { margin: 0; font-size: 1rem; }
+.passport-list { list-style: none; margin: 0; padding: 0; }
+.passport-item { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding-block: .875rem; border-block-start: 1px solid var(--line); }
+.passport-identity { flex: 1 1 16rem; display: grid; gap: .25rem; min-inline-size: 0; }
+.passport-name { font-weight: 700; }
+.passport-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; }
+.passport-since, .passport-tally { color: var(--muted); font-size: .875rem; font-variant-numeric: tabular-nums; }
+.passport-item-actions { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; max-inline-size: 100%; }
+.passport-current { color: var(--brand); font-size: .875rem; font-weight: 700; }
+.passport-rule-list { display: grid; gap: .5rem; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 65ch; }
+.passport-rules > .field-note { max-inline-size: 65ch; }
+@media (forced-colors: active) {
+  .passport-level, .passport-level[data-level] { border-color: CanvasText; color: CanvasText; background: Canvas; }
+}
+
 .availability-label {
   display: inline-block;
   font-size: .8125rem;

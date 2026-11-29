@@ -64,6 +64,8 @@ var scenarios = map[string]scenario{
 		seed: seedHelpfulUpdates},
 	"venue-tips": {description: "Adds two past shows at the first event's venue with Helpful tips and a reply, so that event's Questions & tips shows \"From past shows at this venue\" and the past shows use after-show prompts.",
 		seed: seedVenueTips},
+	"discovery-passport": {description: "Fills the owner's private passport at /me/passport: a past show marked Went (attended), a venue follow with a profile, and a next discovery with a three-date run. Another account saves upcoming listings at three new Chicago venues, so they show only as the owner's suggestions (clear the next discovery to see them).",
+		seed: seedPassport},
 	"reminder-states": {description: "Adds owner reminders in every state (scheduled, sending, pending, accepted, failed, uncertain, expired, pending date, cancelled, refresh failed), a stopped reminder, and a paused reminder for other. A fixture sender returns outcomes; no email is sent.",
 		events: reminderEvents, seed: seedReminderStates},
 }
@@ -632,6 +634,61 @@ func seedVenueTips(f *fixture, _ []models.EventDetail) (map[string]string, error
 		"venue_tips_preview": "/?" + url.Values{"selected_event": {target.Item.ID}, "section": {"discussion"}}.Encode(),
 		"past_show":          eventPath(past[0].Item.ID) + "?section=discussion",
 	}, errors.Join(errs...)
+}
+
+// seedPassport fills the owner's discovery passport beyond the baseline's
+// saves: a past show at the first venue marked Went (attended, Rock), and a
+// follow of that venue, which stores its record so it has a profile. Another
+// account saves upcoming Chicago listings at three new venues, so they are
+// stored with search facets but appear only as the owner's suggestions. The
+// owner's next discovery is one of them, with a three-date run.
+func seedPassport(f *fixture, _ []models.EventDetail) (map[string]string, error) {
+	owner, other := f.people["owner"].ID, f.people["other"].ID
+	target := f.details[0]
+	var errs []error
+	music, arts := &models.NamedID{ID: "music", Name: "Music"}, &models.NamedID{ID: "arts", Name: "Arts & Theatre"}
+	listing := func(id, name string, days int, segment *models.NamedID, genreID, genre string, venue models.Venue) models.EventDetail {
+		d := target
+		start := target.Item.Start.DateTime.AddDate(0, 0, days)
+		date := start.Format(time.DateOnly)
+		d.Item.ID, d.Item.Source.ID, d.Item.Name = "ticketmaster:"+id, id, name
+		d.Item.Start.DateTime, d.Item.Start.LocalDate = &start, &date
+		d.Item.Venues = []models.Venue{venue}
+		d.Item.Classifications = []models.Classification{{Primary: true, Segment: segment, Genre: &models.NamedID{ID: genreID, Name: genre}}}
+		errs = append(errs, f.cacheSeed("ticketmaster:v1:event:"+d.Item.ID, d.Item, f.now))
+		return d
+	}
+	place := func(id, name string) models.Venue {
+		return models.Venue{ID: "ticketmaster:" + id, Place: models.Place{Name: name, Address: "1 Example Ave", City: city, State: "IL", Country: "United States Of America", CountryCode: country}}
+	}
+	went := listing("ReviewPassportPast", "Rooftop rock night", -30, music, "rock", "Rock", target.Item.Venues[0])
+	_, _, err := f.p.Interests().SetStage(f.ctx, owner, went, "went", "private", true)
+	errs = append(errs, err)
+	hall := target.Item.Venues[0]
+	hall.Source = models.Source{Provider: "ticketmaster", ID: strings.TrimPrefix(hall.ID, "ticketmaster:"), URL: "https://tickets.example/venue"}
+	_, _, err = f.p.Follows().Follow(f.ctx, owner, models.CatalogDetail{Item: models.VenueTarget(hall), Meta: models.Freshness{DataAsOf: f.now}})
+	errs = append(errs, err)
+	lakeside, north, uptown := place("review-venue-lakeside", "Lakeside Ballroom"), place("review-venue-north", "North Side Club"), place("review-venue-uptown", "Uptown Theatre")
+	upcoming := []models.EventDetail{
+		listing("ReviewPassportRun1", "Jazz on the lake", 2, music, "jazz", "Jazz", lakeside),
+		listing("ReviewPassportRun2", "Jazz on the lake", 9, music, "jazz", "Jazz", lakeside),
+		listing("ReviewPassportRun3", "Jazz on the lake", 16, music, "jazz", "Jazz", lakeside),
+		listing("ReviewPassportBrunch", "Big band brunch", 5, music, "jazz", "Jazz", lakeside),
+		listing("ReviewPassportRap1", "Open mic and DJ set", 4, music, "hiphop", "Hip-Hop/Rap", north),
+		listing("ReviewPassportRap2", "Friday cypher", 11, music, "hiphop", "Hip-Hop/Rap", north),
+		listing("ReviewPassportComedy", "Late-night stand-up", 6, arts, "comedy", "Comedy", uptown),
+	}
+	if err := errors.Join(append(errs, f.save(other, upcoming...))...); err != nil {
+		return nil, err
+	}
+	goal, err := f.p.Passport().Target(f.ctx, "venue", lakeside.ID)
+	if err == nil {
+		err = f.p.Passport().SetGoal(f.ctx, owner, goal, f.now)
+	}
+	return map[string]string{
+		"passport":  "/me/passport",
+		"past_went": eventPath(went.Item.ID),
+	}, err
 }
 
 // dataGapEvents adds an event without image, venue or place whose saved

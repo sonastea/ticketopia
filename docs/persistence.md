@@ -386,8 +386,13 @@ Recovery is a reviewed operator action, not automatic rollback or a blind retry:
 
 ### Rolling-update compatibility
 
-This binary supports **clean schema version 30 only**. Versions 0–29 and 31+ are rejected.
-Partial schemas/missing columns or non-InnoDB tables fail startup. The v29-to-v30
+This binary supports **clean schema version 31 only**. Versions 0–30 and 32+ are rejected.
+Partial schemas/missing columns or non-InnoDB tables fail startup. The v30-to-v31
+upgrade adds the `passport_goals` table for the [discovery passport](passport.md)'s
+next discovery (cascading from its account). Drain v30 replicas, migrate,
+reconcile the new runtime `INSERT, UPDATE, DELETE` grant on `passport_goals`
+(`deploy/mariadb/runtime-grants.sql`, or the operator `Grant` in
+`deploy/mariadb/operator/database.yaml`), then start v31. The v29-to-v30
 upgrade adds `event_interests.stage` (default `interested`) and `stage_at` for
 [Going and Went](event-interest.md#going-and-went). Drain v29 replicas,
 migrate, then start v30; existing runtime grants suffice. The v28-to-v29

@@ -50,6 +50,8 @@ tools also need [email reminders](reminders.md) (`REMINDERS_ENABLED=true`):
 | `my_reminders` | The caller's on-sale reminders and their delivery states, as `GET /api/v1/me/reminders`. |
 | `set_reminder` / `stop_reminder` | Set (1–10080 minutes before the public sale) or stop a reminder; the event must be saved first, and delivery follows the account's email preferences. |
 | `my_radar` | The caller's [radar](radar.md): upcoming events near their saved city from their follows and categories, each with its reasons, as `GET /api/v1/me/radar`; nearby events without follows or categories, and empty (`needs_location`) without a saved city. |
+| `my_passport` | The caller's private [discovery passport](passport.md): distinct venues and genres from their own saves, Interested choices, recommendations and follows, each `discovered`, `saved` or `attended` (self-reported Went), with their next discovery, its upcoming stored listings and nearby suggestions, as `GET /api/v1/me/passport`. |
+| `set_next_discovery` / `clear_next_discovery` | Choose (`kind` venue or genre, `id`) or clear the caller's one next discovery (`write`), as `PUT`/`DELETE /api/v1/me/passport/next`. Private; it needs a stored listing there and replaces any earlier choice. |
 | `find_artists` / `find_venues` | Search the provider's artists, or venues optionally within a city and country, for IDs to follow, as `GET /api/v1/artists` and `/venues`, with their error wording plus any retry delay. |
 | `my_follows` | The caller's private artist and venue [follows](follows.md), optionally one `kind`, as `GET /api/v1/me/follows`. |
 | `follow_artist_or_venue` / `unfollow_artist_or_venue` | Follow (falling back to the stored catalog when the provider is unavailable) or unfollow one artist or venue by `kind` and `target_id`. |
@@ -79,7 +81,7 @@ Client metadata whose `client_name` names Ticketopia (case-folded letters and
 digits, with 0 read as o and 1, l and ! as i) is refused, so no app appears as
 the site itself in consent or public "via" labels.
 
-The radar, follow and Interested tools are listed when their services are, with
+The radar, passport, follow and Interested tools are listed when their services are, with
 accounts and MariaDB; the recommendation tools with recommendations, and the
 draft tools with drafts too. `draft_question`, `draft_reply`, `post_question`,
 `post_reply` and the Helpful tools also need discussions. No tool edits or removes posts
@@ -87,7 +89,7 @@ draft tools with drafts too. `draft_question`, `draft_reply`, `post_question`,
 the web and API, because it reaches the provider.
 
 Read tools are annotated read-only. `unsave_event`, `stop_reminder`,
-`set_reminder` (changing a reminder replaces its timing), `set_attendance` (changing a stage replaces it), `unfollow_artist_or_venue`,
+`set_reminder` (changing a reminder replaces its timing), `set_attendance` (changing a stage replaces it), `set_next_discovery` (it replaces the earlier choice), `clear_next_discovery`, `unfollow_artist_or_venue`,
 `unmark_interested`, `make_interest_private`, `withdraw_recommendation`,
 `discard_draft`, `unmark_helpful`, `unmark_same_question`, `follow_discussion` (changing a follow replaces its frequency)
 and `unfollow_discussion` are marked destructive; `save_event`, `follow_artist_or_venue`,

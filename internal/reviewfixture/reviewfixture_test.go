@@ -125,6 +125,8 @@ func TestMariaDBScenarios(t *testing.T) {
 						want = http.StatusSeeOther
 					case who == "" && key == "helpful_notifications":
 						want = http.StatusUnauthorized
+					case who == "" && key == "passport":
+						want = http.StatusSeeOther
 					}
 					request, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, m.BaseURL+path, nil)
 					if cookie != nil {
@@ -173,6 +175,22 @@ func TestMariaDBScenarios(t *testing.T) {
 				}
 				if body := get(t, m, "owner", m.ScenarioPaths["past_show"]); !strings.Contains(body, "Tip for the next visitor") {
 					t.Error("past show lacks after-show starters")
+				}
+			}
+			if name == "discovery-passport" {
+				// The owner's passport shows the attended venue with its profile, the
+				// next discovery's run once, and nothing from the other account's saves.
+				body := get(t, m, "owner", m.ScenarioPaths["passport"])
+				for _, want := range []string{"The Riverside Hall", "Attended", "Rock", "Lakeside Ballroom", "Jazz on the lake", "Big band brunch", "Stop aiming for this", "Venue profile"} {
+					if !strings.Contains(body, want) {
+						t.Errorf("owner passport lacks %q", want)
+					}
+				}
+				if strings.Count(body, "Jazz on the lake") != 1 || strings.Contains(body, "North Side Club") {
+					t.Error("the run repeats, or suggestions show beside a next discovery")
+				}
+				if body := get(t, m, "other", m.ScenarioPaths["passport"]); strings.Contains(body, "Rooftop rock night") || strings.Contains(body, "Stop aiming for this") {
+					t.Error("the owner's passport leaks to another account")
 				}
 			}
 			if name == "reminder-states" {

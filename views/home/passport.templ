@@ -1,0 +1,191 @@
+package home
+
+import "github.com/sonastea/ticketopia/internal/passport"
+import "github.com/sonastea/ticketopia/views/layouts"
+import "github.com/sonastea/ticketopia/views/components/button"
+import "github.com/sonastea/ticketopia/views/components/alert"
+import "github.com/sonastea/ticketopia/views/components/empty"
+
+templ Passport(page PassportPage) {
+	@layouts.App("profile", "Discovery passport") {
+		<main id="main" class="destination-page account-page passport-page">
+			@layouts.AccountHeader("Discovery passport", "The venues and genres you've explored, from your own saves, Interested choices, recommendations and follows. Only you can see it.", "passport", page.Navigation)
+			if !page.Enabled {
+				<p>The passport requires accounts, which aren't enabled on this server.</p>
+				@button.Button(button.Props{Href: "/", Class: "action"}) { Discover events }
+			} else if page.Error != "" {
+				@alert.Alert(alert.Props{Class: "feedback error-state", Variant: alert.VariantDestructive}) {
+					<h2>Your passport couldn't load</h2>
+					<p>{ page.Error }</p>
+					@button.Button(button.Props{Href: "/me/passport", Class: "action"}) { Reload your passport }
+				}
+			} else {
+				@passportNext(page)
+				if page.empty() {
+					<section class="account-section" aria-labelledby="passport-empty-heading">
+						@empty.Empty(empty.Props{Class: "destination-state"}) {
+							<h2 id="passport-empty-heading">Your passport is empty</h2>
+							<p>Save an event, mark it Interested, recommend it or follow its venue, and its venue and genre appear here. Browsing alone never adds anything.</p>
+							@button.Button(button.Props{Href: "/", Class: "action"}) { Discover events }
+						}
+					</section>
+				} else {
+					@passportEntries(page, passport.KindVenue, page.Passport.Venues, passportTally(page.Passport.Summary.Venues, "venue", "venues"))
+					@passportEntries(page, passport.KindGenre, page.Passport.Genres, passportTally(page.Passport.Summary.Genres, "genre", "genres"))
+				}
+				<section class="account-section passport-rules" aria-labelledby="passport-rules-heading">
+					<h2 id="passport-rules-heading">How your passport counts</h2>
+					<ul class="passport-rule-list">
+						<li><strong>Discovered:</strong> you saved, marked Interested, recommended or followed something there.</li>
+						<li><strong>Saved:</strong> one of your saved events is there.</li>
+						<li><strong>Attended:</strong> you marked an event there "I went". Attendance is what you report; Ticketopia doesn't check it.</li>
+					</ul>
+					<p class="field-note">Each venue and genre counts once, however often you save or unsave. Counts describe your current actions: removing your last save, choice, recommendation or follow there removes it.</p>
+				</section>
+			}
+		</main>
+	}
+}
+
+templ passportNext(page PassportPage) {
+	<section class="account-section passport-next" id="next-discovery" aria-labelledby="next-discovery-heading">
+		<h2 id="next-discovery-heading">Your next discovery</h2>
+		if n := page.Passport.Next; n != nil {
+			<div class="passport-goal summary-card">
+				<p class="passport-goal-kind">{ passportKind(n.Kind) }</p>
+				<h3>{ n.Name }</h3>
+				if n.Location != "" {
+					<p class="field-note">{ n.Location }</p>
+				}
+				<p class="passport-goal-level">
+					<span class="passport-level" data-level={ n.Level }>{ passportLevel(n.Level) }</span>
+				</p>
+			</div>
+			if n.NeedsLocation {
+				<p>Choose a city in your preferences to see shows in this genre near you.</p>
+				<a href="/me/preferences" class="text-link">Choose your city</a>
+			} else if len(n.Upcoming) == 0 {
+				<p>No upcoming listings are stored for it in the next 90 days. It stays here until you change it, so check back another week.</p>
+			} else {
+				<p class="field-note">{ passportUpcomingNote(n, page.Passport.Scope) }</p>
+				<ol class="venue-shows passport-shows" role="list">
+					for _, e := range n.Upcoming {
+						<li class="venue-show">
+							<a href={ templ.URL(venueEventURL(e.ID)) } class="text-link venue-show-name">{ e.Name }</a>
+							<span class="venue-show-date">{ startLabel(e.Start) }</span>
+							if e.Meta != nil && e.Meta.Stale {
+								<span class="venue-show-stale">Last-known listing; check it's still on sale</span>
+							}
+						</li>
+					}
+				</ol>
+			}
+			<div class="account-actions passport-goal-actions">
+				if n.Kind == passport.KindVenue && n.Profile {
+					<a href={ templ.URL(VenueURL(n.ID)) } class="text-link passport-link">Venue profile</a>
+				}
+				<a href={ templ.URL(passportDiscoverURL(n.Target, page.Passport.Scope, layouts.Now(ctx))) } class="text-link passport-link">Browse in Discover</a>
+				<form method="post" action="/me/passport/next">
+					<input type="hidden" name="csrf_token" value={ page.CSRF }/>
+					<input type="hidden" name="action" value="clear"/>
+					@button.Button(button.Props{Type: button.TypeSubmit, Variant: button.VariantOutline, Class: "action action-secondary", }) {
+						<span>Stop aiming for this<span class="sr-only">{ ": " + n.Name }</span></span>
+					}
+				</form>
+			</div>
+		} else {
+			<p>Optional: pick one venue or genre to aim for. It stays until you change it, through quiet weeks too.</p>
+			if !page.located() {
+				<p class="field-note">For nearby ideas, choose a city in your <a href="/me/preferences" class="text-link">preferences</a>. You can also aim for anything already in your passport below.</p>
+			} else if len(page.Passport.Suggestions) == 0 {
+				<p class="field-note">No new venues or genres with stored listings around { passportPlace(page.Passport.Scope) } right now. You can aim for anything already in your passport below.</p>
+			} else {
+				<p class="field-note">{ "Not in your passport yet, with the most upcoming listings Ticketopia has stored around " + passportPlace(page.Passport.Scope) + " in the next 90 days." }</p>
+				<div class="passport-suggestions">
+					for _, kind := range passportKinds() {
+						if list := page.suggestions(kind); len(list) > 0 {
+							<div class="passport-suggestion-group">
+								<h3>{ ternary(kind == passport.KindVenue, "Venues", "Genres") }</h3>
+								<ul class="passport-list" role="list">
+									for _, s := range list {
+										<li class="passport-item">
+											<div class="passport-identity">
+												<span class="passport-name">{ s.Name }</span>
+												<span class="field-note">{ suggestionNote(s) }</span>
+											</div>
+											@passportAim(page, s.Target)
+										</li>
+									}
+								</ul>
+							</div>
+						}
+					}
+				</div>
+			}
+		}
+	</section>
+}
+
+templ passportEntries(page PassportPage, kind string, entries []passport.Entry, tally string) {
+	<section class="account-section" aria-labelledby={ "passport-" + kind + "s-heading" }>
+		<h2 id={ "passport-" + kind + "s-heading" }>{ ternary(kind == passport.KindVenue, "Venues", "Genres") }</h2>
+		<p class="list-meta passport-tally">{ tally }</p>
+		if len(entries) == 0 {
+			<p>{ ternary(kind == passport.KindVenue, "No venues yet. Saving an event or following a venue adds one.", "No genres yet. Events without a listed genre don't add one.") }</p>
+		} else {
+			<p class="sort-label">Newest first</p>
+			<ul class="passport-list" role="list">
+				for _, e := range entries {
+					<li class="passport-item">
+						<div class="passport-identity">
+							<span class="passport-name">{ e.Name }</span>
+							if e.Location != "" {
+								<span class="field-note">{ e.Location }</span>
+							}
+							<span class="passport-meta">
+								<span class="passport-level" data-level={ e.Level }>{ passportLevel(e.Level) }</span>
+								if s := passportSince(e.Since); s != "" {
+									<span class="passport-since">{ s }</span>
+								}
+							</span>
+							if a := passportActions(e); a != "" {
+								<span class="field-note">{ a }</span>
+							}
+						</div>
+						<div class="passport-item-actions">
+							if e.Kind == passport.KindVenue && e.Profile {
+								<a href={ templ.URL(VenueURL(e.ID)) } class="text-link passport-link">Profile<span class="sr-only">{ ": " + e.Name }</span></a>
+							}
+							<a href={ templ.URL(passportDiscoverURL(entryTarget(e), page.Passport.Scope, layouts.Now(ctx))) } class="text-link passport-link">Discover<span class="sr-only">{ ": " + e.Name }</span></a>
+							if page.isGoal(e.Kind, e.ID) {
+								<span class="passport-current">Your next discovery</span>
+							} else {
+								@passportAim(page, entryTarget(e))
+							}
+						</div>
+					</li>
+				}
+			</ul>
+		}
+	</section>
+}
+
+templ passportAim(page PassportPage, t passport.Target) {
+	<form method="post" action="/me/passport/next" class="passport-aim">
+		<input type="hidden" name="csrf_token" value={ page.CSRF }/>
+		<input type="hidden" name="action" value="set"/>
+		<input type="hidden" name="kind" value={ t.Kind }/>
+		<input type="hidden" name="id" value={ t.ID }/>
+		@button.Button(button.Props{Type: button.TypeSubmit, Variant: button.VariantOutline, Class: "action action-secondary", }) {
+			<span>{ ternary(page.Passport.Next != nil, "Aim for this instead", "Aim for this") }<span class="sr-only">{ ": " + t.Name }</span></span>
+		}
+	</form>
+}
+
+templ PassportFailure(message string) {
+	@layouts.App("profile", "Next discovery couldn't change") {
+		@layouts.ErrorPage("Next discovery couldn't change", message, "Your passport itself is unchanged. Repeating the choice is safe.") {
+			@button.Button(button.Props{Href: "/me/passport#next-discovery", Class: "action"}) { Return to your passport }
+		}
+	}
+}

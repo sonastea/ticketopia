@@ -223,7 +223,7 @@ func Start(ctx context.Context, o Options) (_ *Server, err error) {
 	app, err := api.NewAPI(runCtx, zerolog.Nop(), cache, append([]api.Option{
 		api.WithDiscovery(f.discovery),
 		api.WithLocation(location.New(runCtx, cache, zerolog.Nop(), location.Config{Disabled: true})),
-		api.WithSavedEvents(p.Saved()), api.WithReminders(p.Reminders()), api.WithRadar(p.Radar(), time.Hour),
+		api.WithSavedEvents(p.Saved()), api.WithReminders(p.Reminders()), api.WithRadar(p.Radar(), time.Hour), api.WithPassport(p.Passport(), time.Hour),
 		api.WithFollows(p.Follows()), api.WithEventInterests(p.Interests()), api.WithEventRecommendations(recommendations), api.WithAgentDrafts(p.Drafts()),
 		api.WithLiveActivity(live, 60), api.WithEventDiscussions(p.Discussions()), api.WithLiveReplyChecks(liveReplyChecks), api.WithEventActivity(p.EventActivity()), api.WithUserActivity(p.UserActivity()),
 		api.WithDiscussionFollows(p.DiscussionFollows()), api.WithModeration(p.Moderation()), api.WithAccounts(authConfig, auth),

@@ -279,7 +279,7 @@ func (d *Database) GrantRuntime(ctx context.Context) error {
 	add("INSERT", "account_identities", "moderation_decisions", "discussion_notification_posts", "event_observations",
 		"collection_pages", "collection_run_events", "collection_known_events")
 	add("INSERT, UPDATE, DELETE", "auth_rate_limits", "oauth_grants", "event_interests", "event_recommendations", "post_helpful",
-		"discussion_follows", "discussion_notifications", "event_detail_tasks")
+		"discussion_follows", "discussion_notifications", "event_detail_tasks", "passport_goals")
 	for _, g := range grants {
 		if err := d.Exec(ctx, fmt.Sprintf("GRANT %s ON %s.%s TO '%s'@'%%'", g.privileges, d.Name, g.table, d.RuntimeUser)); err != nil {
 			return err

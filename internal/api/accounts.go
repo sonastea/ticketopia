@@ -24,6 +24,7 @@ import (
 	"github.com/sonastea/ticketopia/internal/follows"
 	"github.com/sonastea/ticketopia/internal/interests"
 	"github.com/sonastea/ticketopia/internal/moderation"
+	"github.com/sonastea/ticketopia/internal/passport"
 	"github.com/sonastea/ticketopia/internal/radar"
 	"github.com/sonastea/ticketopia/internal/recommendations"
 	"github.com/sonastea/ticketopia/internal/reminders"
@@ -483,6 +484,10 @@ func accountError(err error) (int, string, string, map[string]string) {
 		return 404, "follow_not_found", "This artist, venue or follow couldn't be found. Search again or return to your follows.", nil
 	case errors.Is(err, follows.ErrUnavailable):
 		return 503, "follows_unavailable", "Your follows couldn't load or change. Please try again shortly.", nil
+	case errors.Is(err, passport.ErrTargetNotFound):
+		return 404, "discovery_target_not_found", "This venue or genre has no stored listing yet. Choose one from an event, your passport or its suggestions.", nil
+	case errors.Is(err, passport.ErrUnavailable):
+		return 503, "passport_unavailable", "Your passport couldn't load or change. Please try again shortly; your saves, interests and follows are unchanged.", nil
 	case errors.Is(err, radar.ErrChanged):
 		return 409, "radar_changed", "Your radar changed while you were browsing. Refresh Radar to see the current matches.", nil
 	case errors.Is(err, radar.ErrUnavailable):

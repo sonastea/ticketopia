@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Ticketopia API
-  version: 1.36.0
+  version: 1.37.0
   license:
     name: MIT
     identifier: MIT
@@ -1084,6 +1084,96 @@ paths:
           content:
             application/problem+json:
               schema: {$ref: '#/components/schemas/Problem'}
+  /api/v1/me/passport:
+    get:
+      operationId: getDiscoveryPassport
+      summary: Read your private discovery passport
+      description: |
+        Same service as /me/passport. Owner-only and never public. Each distinct venue
+        and genre comes from your own current records: saved events, Interested choices
+        (stage interested, going or went), recommendations you haven't withdrawn, venue
+        follows, and followed artists (the primary genre most of their stored listings
+        are in; ties by name, then ID). Ticket add-ons and Ticketmaster's "Undefined"
+        genre never count. An event counts once per venue and once for its primary
+        genre, however often it was saved or unsaved; removing your last action at a
+        venue or genre removes its entry. Page views and clicks never count.
+        level is attended when any of your events there is marked went (self-reported),
+        saved when any is saved, otherwise discovered. Entries are newest first by
+        since, the earliest of your current actions there.
+        next is your optional next discovery, with up to 5 upcoming stored listings
+        (one per exact name, next 90 days from today in your account time zone): at
+        the venue anywhere, or with it as primary genre around your saved city's metro
+        area. A genre without a saved city sets needs_location. While no next discovery
+        is chosen, suggestions name up to 4 venues and 4 genres with the most upcoming
+        stored listings around your saved city that aren't in the passport; otherwise,
+        and without a saved city, suggestions is empty.
+        Stored data only: no provider request. No query parameters. All responses are
+        private, no-store.
+      security: [{sessionCookie: []}, {bearerToken: []}]
+      responses:
+        '200':
+          description: Your passport.
+          headers:
+            Cache-Control: {schema: {type: string, const: 'private, no-store'}, description: Never cache account-specific data publicly.}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Passport'}
+        '400': {$ref: '#/components/responses/AccountBadRequest'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '503': {$ref: '#/components/responses/PassportUnavailable'}
+  /api/v1/me/passport/next:
+    put:
+      operationId: setNextDiscovery
+      summary: Choose your next discovery
+      description: |
+        JSON body {kind, id}: a venue ID (ticketmaster:...) or a genre ID. It must have
+        a stored listing (for a genre, as a listing's primary genre); its name,
+        category and location come from stored data, never the request. Replaces any
+        earlier choice and returns the updated passport. Idempotent; it never expires.
+        Cookie writes require X-CSRF-Token and same-origin checks; API tokens need
+        write. No query parameters. Private, no-store.
+      security: [{sessionCookie: []}, {bearerToken: []}]
+      parameters: [{$ref: '#/components/parameters/CSRFToken'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [kind, id]
+              properties:
+                kind: {type: string, enum: [venue, genre]}
+                id: {type: string, maxLength: 300}
+      responses:
+        '200':
+          description: The updated passport with its next discovery.
+          headers:
+            Cache-Control: {schema: {type: string, const: 'private, no-store'}, description: Never cache account-specific data publicly.}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Passport'}
+        '400': {$ref: '#/components/responses/AccountBadRequest'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/CSRFRejected'}
+        '404':
+          description: discovery_target_not_found; no stored listing at this venue or with this primary genre.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '503': {$ref: '#/components/responses/PassportUnavailable'}
+    delete:
+      operationId: clearNextDiscovery
+      summary: Clear your next discovery
+      description: Empty body, no query parameters. Idempotent, including when none is set. Passport entries are unchanged. Cookie writes require CSRF/same-origin checks; API tokens need write. Private, no-store.
+      security: [{sessionCookie: []}, {bearerToken: []}]
+      parameters: [{$ref: '#/components/parameters/CSRFToken'}]
+      responses:
+        '204': {description: Next discovery cleared or already absent.}
+        '400': {$ref: '#/components/responses/AccountBadRequest'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/CSRFRejected'}
+        '503': {$ref: '#/components/responses/PassportUnavailable'}
   /api/v1/me/follows:
     get:
       operationId: listFollows
@@ -2786,6 +2876,11 @@ components:
       content:
         application/problem+json:
           schema: {$ref: '#/components/schemas/Problem'}
+    PassportUnavailable:
+      description: Accounts disabled or durable storage unavailable (`passport_unavailable`). No fabricated empty passport.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
     AccountBadRequest:
       description: Unsupported query, invalid JSON/form fields or values, or a request body exceeding 16 KiB.
       content:
@@ -3423,6 +3518,90 @@ components:
             start_date: {type: string, format: date}
             end_date: {type: string, format: date}
         meta: {$ref: '#/components/schemas/Freshness'}
+    PassportTally:
+      type: object
+      required: [total, discovered, saved, attended]
+      description: Entries by the level each reached; the three levels sum to total.
+      properties:
+        total: {type: integer, minimum: 0}
+        discovered: {type: integer, minimum: 0}
+        saved: {type: integer, minimum: 0}
+        attended: {type: integer, minimum: 0}
+    PassportTarget:
+      type: object
+      required: [kind, id, name]
+      properties:
+        kind: {type: string, enum: [venue, genre]}
+        id: {type: string}
+        name: {type: string}
+        category_id: {type: string, description: "A genre's category (segment) ID, which Discover's genre filter needs."}
+        location: {type: string, description: A venue's city and region when known.}
+        profile: {type: boolean, description: 'The venue has a public profile at /venues/{id}.'}
+    PassportEntry:
+      type: object
+      required: [kind, id, name, level, since, events, saved, interested, attended, recommended, followed]
+      properties:
+        kind: {type: string, enum: [venue, genre]}
+        id: {type: string}
+        name: {type: string}
+        location: {type: string}
+        category_id: {type: string}
+        level: {type: string, enum: [discovered, saved, attended]}
+        since: {type: string, format: date-time, description: The earliest of your current actions here.}
+        events: {type: integer, minimum: 0, description: Distinct events of yours here.}
+        saved: {type: integer, minimum: 0}
+        interested: {type: integer, minimum: 0, description: Events marked Interested or Going.}
+        attended: {type: integer, minimum: 0, description: Events you marked went (self-reported).}
+        recommended: {type: integer, minimum: 0}
+        followed: {type: boolean, description: "You follow the venue, or a followed artist's stored listings are mostly in this genre."}
+        profile: {type: boolean}
+    Passport:
+      type: object
+      required: [summary, venues, genres, next, suggestions, scope]
+      properties:
+        summary:
+          type: object
+          required: [venues, genres]
+          properties:
+            venues: {$ref: '#/components/schemas/PassportTally'}
+            genres: {$ref: '#/components/schemas/PassportTally'}
+        venues: {type: array, items: {$ref: '#/components/schemas/PassportEntry'}}
+        genres: {type: array, items: {$ref: '#/components/schemas/PassportEntry'}}
+        next:
+          oneOf:
+            - type: 'null'
+            - allOf:
+                - {$ref: '#/components/schemas/PassportTarget'}
+                - type: object
+                  required: [chosen_at, level, upcoming]
+                  properties:
+                    chosen_at: {type: string, format: date-time}
+                    level: {type: string, enum: [not_yet, discovered, saved, attended]}
+                    upcoming:
+                      type: array
+                      maxItems: 5
+                      description: "Soonest upcoming stored listings, one per exact name, each with Discover's meta."
+                      items: {$ref: '#/components/schemas/Event'}
+                    needs_location: {type: boolean, description: A genre with no saved city to look around.}
+        suggestions:
+          type: array
+          maxItems: 8
+          items:
+            allOf:
+              - {$ref: '#/components/schemas/PassportTarget'}
+              - type: object
+                required: [upcoming]
+                properties:
+                  upcoming: {type: integer, minimum: 1, description: Upcoming stored listings around your city in the window.}
+        scope:
+          type: object
+          required: [city, country, start_date, end_date]
+          properties:
+            city: {type: string}
+            country: {type: string}
+            area: {type: string}
+            start_date: {type: string, format: date}
+            end_date: {type: string, format: date}
     Freshness:
       type: object
       required: [data_as_of, stale]
@@ -3672,6 +3851,6 @@ components:
         code:
           type: string
           description: Stable machine-readable cause. `provider_unavailable` means the event provider could not answer; `temporarily_unavailable` means Ticketopia itself is busy (for example its database did not answer in time) and should be retried after `Retry-After`.
-          enum: [invalid_query, event_not_found, venue_not_found, event_not_saved, date_not_announced, provider_unavailable, temporarily_unavailable, invalid_input, unauthenticated, csrf_failed, insufficient_scope, token_cannot_publish, browser_session_required, publish_limited, recommendation_is_personal, invalid_sign_in, account_not_found, rate_limited, credential_limit, accounts_disabled, accounts_unavailable, saved_events_unavailable, reminder_not_found, reminders_unavailable, event_interests_unavailable, event_recommendations_unavailable, draft_not_found, draft_limit, drafts_unavailable, recommendation_changed, follow_not_found, follows_unavailable, radar_changed, radar_unavailable, post_not_found, idempotency_conflict, discussions_unavailable, notification_not_found, community_activity_unavailable, moderation_record_not_found, moderation_unavailable, moderator_access_required, review_changed, route_not_found, method_not_allowed, activity_unavailable, settings_changed, invalid_preferences, precondition_required, precondition_failed]
+          enum: [invalid_query, event_not_found, venue_not_found, event_not_saved, date_not_announced, provider_unavailable, temporarily_unavailable, invalid_input, unauthenticated, csrf_failed, insufficient_scope, token_cannot_publish, browser_session_required, publish_limited, recommendation_is_personal, invalid_sign_in, account_not_found, rate_limited, credential_limit, accounts_disabled, accounts_unavailable, saved_events_unavailable, reminder_not_found, reminders_unavailable, event_interests_unavailable, event_recommendations_unavailable, draft_not_found, draft_limit, drafts_unavailable, recommendation_changed, follow_not_found, follows_unavailable, radar_changed, radar_unavailable, passport_unavailable, discovery_target_not_found, post_not_found, idempotency_conflict, discussions_unavailable, notification_not_found, community_activity_unavailable, moderation_record_not_found, moderation_unavailable, moderator_access_required, review_changed, route_not_found, method_not_allowed, activity_unavailable, settings_changed, invalid_preferences, precondition_required, precondition_failed]
         detail: {type: string}
         fields: {type: object, additionalProperties: {type: string}}
