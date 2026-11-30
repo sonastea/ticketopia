@@ -21,19 +21,8 @@ import (
 // links use AUTH_BASE_URL.
 func WithPicks(repository picks.Repository) Option {
 	return func(a *api) {
-		a.picks = picks.New(repository, interestDetails{a}, pickSaver{a}, func() string { return a.authConfig.BaseURL }).WithClock(func() time.Time { return a.clock() })
+		a.picks = picks.New(repository, interestDetails{a}, func() string { return a.authConfig.BaseURL }).WithClock(func() time.Time { return a.clock() })
 	}
-}
-
-// pickSaver saves through the saved-events service, resolved per call so
-// option order doesn't matter.
-type pickSaver struct{ a *api }
-
-func (s pickSaver) Save(ctx context.Context, owner, id string) (saved.Item, bool, error) {
-	if s.a.saved == nil {
-		return saved.Item{}, false, picks.ErrUnavailable
-	}
-	return s.a.saved.Save(ctx, owner, id)
 }
 
 func (a *api) picksEnabled() bool { return a.enabled() && a.picks != nil }

@@ -720,7 +720,7 @@ func seedPicks(f *fixture, _ []models.EventDetail) (map[string]string, error) {
 			return nil, err
 		}
 	}
-	svc := picks.New(f.p.Picks(), fixtureDetails(f.details), saved.New(f.p.Saved(), nil), func() string { return f.base })
+	svc := picks.New(f.p.Picks(), fixtureDetails(f.details), func() string { return f.base })
 	d := f.details
 	first, err := svc.Create(f.ctx, owner, d[2].Item.ID, "You keep saying you want a smaller room, and this one sounds incredible.", "")
 	if err != nil {

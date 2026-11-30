@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -55,7 +56,7 @@ func TestMariaDBPickSwaps(t *testing.T) {
 	details := pickDetails{soon.Item.ID: soon, past.Item.ID: past}
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	clock := now
-	svc := picks.New(p.Picks(), details, saved.New(p.Saved(), nil), func() string { return "https://events.example" }).WithClock(func() time.Time { return clock })
+	svc := picks.New(p.Picks(), details, func() string { return "https://events.example" }).WithClock(func() time.Time { return clock })
 
 	created, err := svc.Create(ctx, maya.ID, soon.Item.ID, "  You loved   their last album,\nand it's nearby. ", "")
 	if err != nil {
@@ -81,6 +82,12 @@ func TestMariaDBPickSwaps(t *testing.T) {
 	}
 	if _, err := svc.React(ctx, alex.ID, created.Pick.ID, link, picks.ReactionWent); err == nil {
 		t.Fatal("went before the show")
+	}
+	if _, err := svc.React(ctx, sam.ID, created.Pick.ID, strings.Repeat("a", 43), picks.ReactionSaved); !errors.Is(err, picks.ErrNotFound) {
+		t.Fatalf("saved with incorrect link: %v", err)
+	}
+	if _, err := p.Saved().Get(ctx, sam.ID, soon.Item.ID); !errors.Is(err, saved.ErrNotFound) {
+		t.Fatalf("rejected reaction changed saved events: %v", err)
 	}
 	reacted, err := svc.React(ctx, alex.ID, created.Pick.ID, link, picks.ReactionSaved)
 	if err != nil || reacted.Role != picks.RoleRecipient || reacted.Reaction != picks.ReactionSaved || !reacted.CanPickBack {

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-sql-driver/mysql"
 	"github.com/sonastea/ticketopia/internal/models"
 	"github.com/sonastea/ticketopia/internal/saved"
 )
@@ -131,18 +132,9 @@ func (r *SavedRepository) saveOnce(ctx context.Context, owner string, detail mod
 	if err = upsertSnapshotTx(ctx, tx, detail, args, data); err != nil {
 		return saved.Item{}, false, retryable(err), err
 	}
-	var count int
-	if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM saved_events WHERE account_id=? AND event_id=?`, owner, detail.Item.ID).Scan(&count); err != nil {
+	created, err := saveBookmarkTx(ctx, tx, owner, detail.Item.ID)
+	if err != nil {
 		return saved.Item{}, false, retryable(err), err
-	}
-	if count == 0 {
-		_, err = tx.ExecContext(ctx, `INSERT INTO saved_events (account_id,event_id) VALUES (?,?)`, owner, detail.Item.ID)
-		if err != nil {
-			return saved.Item{}, false, retryable(err), err
-		}
-		if err = bumpActivityMembership(ctx, tx, owner); err != nil {
-			return saved.Item{}, false, retryable(err), err
-		}
 	}
 	item, err := scanSaved(tx.QueryRowContext(ctx, `SELECT e.snapshot,e.data_as_of,s.saved_at FROM saved_events s JOIN event_snapshots e ON e.event_id=s.event_id WHERE s.account_id=? AND s.event_id=?`, owner, detail.Item.ID))
 	if err != nil {
@@ -153,8 +145,22 @@ func (r *SavedRepository) saveOnce(ctx context.Context, owner string, detail mod
 		return saved.Item{}, false, false, err
 	}
 	invalidateDiscoverCounts()
-	return item, count == 0, false, nil
+	return item, created, false, nil
 }
+
+// saveBookmarkTx references an existing snapshot and preserves the original saved_at on repeats.
+func saveBookmarkTx(ctx context.Context, tx *sql.Tx, owner, event string) (bool, error) {
+	_, err := tx.ExecContext(ctx, `INSERT INTO saved_events (account_id,event_id) VALUES (?,?)`, owner, event)
+	var duplicate *mysql.MySQLError
+	if errors.As(err, &duplicate) && duplicate.Number == 1062 {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, bumpActivityMembership(ctx, tx, owner)
+}
+
 func (r *SavedRepository) Remove(ctx context.Context, owner, id string) error {
 	changed := false
 	err := historyTransaction(ctx, r.db, r.timeout, "saved event removal", func(ctx context.Context, tx *sql.Tx) error {

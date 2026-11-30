@@ -12,7 +12,6 @@ import (
 	"github.com/sonastea/ticketopia/internal/accounts"
 	"github.com/sonastea/ticketopia/internal/models"
 	"github.com/sonastea/ticketopia/internal/picks"
-	"github.com/sonastea/ticketopia/internal/saved"
 )
 
 // pickStub keeps picks in memory with the repository's claim rule.
@@ -93,23 +92,15 @@ func (pickEvents) Detail(_ context.Context, id string) (models.EventDetail, erro
 	return models.EventDetail{Item: models.Event{ID: id, Name: "Lake <Show>", Start: models.EventStart{LocalDate: &date}}}, nil
 }
 
-type pickSaves struct{ saved []string }
-
-func (s *pickSaves) Save(_ context.Context, owner, id string) (saved.Item, bool, error) {
-	s.saved = append(s.saved, owner+" "+id)
-	return saved.Item{}, true, nil
-}
-
 // Picks are owner-only on the web and the API: a signed-out link signs in
 // and comes back, the plain reaction form claims the link with CSRF, Saved
 // it saves, and the link itself is returned once and never listed again.
 func TestPickRoutes(t *testing.T) {
-	a, auth, browser, bearer, csrf := accountAPI(t)
+	a, _, browser, bearer, csrf := accountAPI(t)
 	stub := &pickStub{records: map[string]*picks.Record{}, hashes: map[string]string{}}
-	saves := &pickSaves{}
-	a.picks = picks.New(stub, pickEvents{}, saves, func() string { return a.authConfig.BaseURL })
+	a.picks = picks.New(stub, pickEvents{}, func() string { return a.authConfig.BaseURL })
 	other := accounts.ID()
-	friend, err := picks.New(stub, pickEvents{}, saves, func() string { return "https://events.example" }).Create(t.Context(), other, "ticketmaster:Lake", "You'd <love> it", "")
+	friend, err := picks.New(stub, pickEvents{}, func() string { return "https://events.example" }).Create(t.Context(), other, "ticketmaster:Lake", "You'd <love> it", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,9 +124,6 @@ func TestPickRoutes(t *testing.T) {
 	form.Set("csrf_token", csrf)
 	if w := accountRequest(a, "POST", link, form.Encode(), browser, "", "", "https://events.example", "application/x-www-form-urlencoded"); w.Code != 303 || w.Header().Get("Location") != "/me/picks/"+friend.Pick.ID {
 		t.Fatal("react", w.Code, w.Body.String())
-	}
-	if len(saves.saved) != 1 || saves.saved[0] != auth.account.ID+" ticketmaster:Lake" {
-		t.Fatalf("Saved it didn't save: %v", saves.saved)
 	}
 	var opened picks.Pick
 	w := accountRequest(a, "GET", "/api/v1/pick-links/"+token, "", "", bearer, "", "", "")

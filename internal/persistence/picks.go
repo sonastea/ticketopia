@@ -239,8 +239,19 @@ func (r *PickRepository) React(ctx context.Context, viewer, id string, linkHash 
 	if err != nil {
 		return rec, err
 	}
+	var savedNew bool
+	if reaction == picks.ReactionSaved {
+		savedNew, err = saveBookmarkTx(ctx, tx, viewer, rec.EventID)
+		if err != nil {
+			return picks.Record{}, safeError("pick reaction", err)
+		}
+	}
 	if err = tx.Commit(); err != nil {
 		return picks.Record{}, safeError("pick reaction", err)
+	}
+	if savedNew {
+		invalidateDiscoverCounts()
+		notifyActivityMembership(r.db, viewer)
 	}
 	return rec, nil
 }

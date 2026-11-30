@@ -155,22 +155,16 @@ type Details interface {
 	Detail(ctx context.Context, id string) (models.EventDetail, error)
 }
 
-// Saver saves the event for a recipient who reacts "Saved it".
-type Saver interface {
-	Save(ctx context.Context, owner, id string) (saved.Item, bool, error)
-}
-
 type Service struct {
 	repo    Repository
 	details Details
-	saver   Saver
 	base    func() string
 	now     func() time.Time
 }
 
 // New builds the service. base returns the site's absolute origin for links.
-func New(repo Repository, details Details, saver Saver, base func() string) *Service {
-	return &Service{repo, details, saver, base, func() time.Time { return time.Now().UTC() }}
+func New(repo Repository, details Details, base func() string) *Service {
+	return &Service{repo, details, base, func() time.Time { return time.Now().UTC() }}
 }
 
 func (s *Service) WithClock(now func() time.Time) *Service { s.now = now; return s }
@@ -478,14 +472,6 @@ func (s *Service) React(ctx context.Context, viewer, id, link, reaction string) 
 	}
 	if reaction == ReactionWent && models.PhaseOf(r.Event, now) == models.PhaseBefore {
 		return Pick{}, invalid("reaction", "this show hasn't happened yet; choose saved or not_for_me")
-	}
-	if reaction == ReactionSaved {
-		if s.saver == nil {
-			return Pick{}, ErrUnavailable
-		}
-		if _, _, err := s.saver.Save(ctx, viewer, r.EventID); err != nil {
-			return Pick{}, err
-		}
 	}
 	r, err = s.repo.React(ctx, viewer, id, hash, reaction, now)
 	if err != nil {
