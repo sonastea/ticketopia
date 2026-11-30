@@ -108,7 +108,7 @@ templ pickReportForm(action, csrf string, draft ReportDraft) {
 				}
 			</label>
 			<label class="field">Additional context <span>(optional, up to 2000 characters)</span><textarea name="context" rows="3" maxlength="2000">{ draft.Context }</textarea></label>
-			<p class="field-note">Only you and moderators see your report. Reporting from a link you haven't reacted to makes the pick yours, so nobody else can open it.</p>
+			<p class="field-note">Only you and moderators see your report. Reporting doesn't claim the pick.</p>
 			@button.Button(button.Props{Type: button.TypeSubmit, Variant: button.VariantOutline, Class: "action action-secondary"}) { Send private report }
 		</form>
 	</details>

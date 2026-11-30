@@ -71,7 +71,7 @@ type reportPickInput struct {
 	PickID  string `json:"pick_id" jsonschema:"the pick's ID"`
 	Reason  string `json:"reason" jsonschema:"spam, abuse, private_information or other"`
 	Context string `json:"context,omitempty" jsonschema:"optional private note for moderators, plain text up to 2000 characters"`
-	Link    string `json:"link,omitempty" jsonschema:"the pick's link, when the person hasn't reacted to it yet; reporting then makes them its recipient"`
+	Link    string `json:"link,omitempty" jsonschema:"the open link for a pick nobody has reacted to yet; reporting does not claim it"`
 }
 
 type withdrawnState struct {

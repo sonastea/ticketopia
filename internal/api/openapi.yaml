@@ -1341,8 +1341,8 @@ paths:
       summary: Privately report a pick's reason
       description: |
         Same reasons, context and rate limit as post reports. The reporter is the
-        pick's recipient, or sends the pick's open, unclaimed link, which makes
-        them its recipient. Senders can't report their own pick. One immutable
+        pick's recipient, or sends the pick's open, unclaimed link. Reporting
+        does not claim the pick. Senders can't report their own pick. One immutable
         report per account and pick; retries return it. Moderators review it in
         the same queue as posts. Private, no-store.
       security: [{sessionCookie: []}, {bearerToken: []}]

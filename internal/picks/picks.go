@@ -299,22 +299,13 @@ func (s *Service) Open(ctx context.Context, viewer, link string) (Pick, error) {
 	if err != nil {
 		return Pick{}, err
 	}
-	return s.visible(r, viewer)
-}
-
-// visible applies who may see a pick: its sender and recipient always (a
-// withdrawn or hidden reason is withheld from the recipient), anyone else
-// only an open link nobody has reacted to.
-func (s *Service) visible(r Record, viewer string) (Pick, error) {
 	now := s.now()
 	switch {
-	case viewer == r.SenderID, viewer == r.RecipientID:
-		return view(r, viewer, now), nil
-	case r.RecipientID != "":
+	case r.RecipientID != "" && viewer != r.SenderID && viewer != r.RecipientID:
 		return Pick{}, ErrNotFound
 	case !r.Linked:
 		return Pick{}, ErrNotFound
-	case r.RevokedAt != nil || r.HiddenAt != nil || !now.Before(r.ExpiresAt):
+	case r.RevokedAt != nil || r.HiddenAt != nil || (r.RecipientID == "" && !now.Before(r.ExpiresAt)):
 		return Pick{}, ErrClosed
 	}
 	return view(r, viewer, now), nil

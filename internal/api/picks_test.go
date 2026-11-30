@@ -175,7 +175,10 @@ func TestPickRoutes(t *testing.T) {
 	if w := accountRequest(a, "DELETE", "/api/v1/me/picks/"+created.Pick.ID, "", "", bearer, "", "", ""); w.Code != 204 {
 		t.Fatal("withdraw", w.Code)
 	}
-	if w := accountRequest(a, "GET", "/p/"+secret, "", browser, "", "", "", ""); w.Code != 200 || !strings.Contains(w.Body.String(), "You withdrew this pick") {
-		t.Fatal("sender opens own withdrawn link", w.Code)
+	if w := accountRequest(a, "GET", "/p/"+secret, "", browser, "", "", "", ""); w.Code != 410 {
+		t.Fatal("withdrawn share link", w.Code)
+	}
+	if w := accountRequest(a, "GET", "/me/picks/"+created.Pick.ID, "", browser, "", "", "", ""); w.Code != 200 || !strings.Contains(w.Body.String(), "You withdrew this pick") {
+		t.Fatal("sender's withdrawn pick record", w.Code)
 	}
 }

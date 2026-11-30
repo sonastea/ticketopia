@@ -819,7 +819,7 @@ func pickReportForm(action, csrf string, draft ReportDraft) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 66, "</textarea></label><p class=\"field-note\">Only you and moderators see your report. Reporting from a link you haven't reacted to makes the pick yours, so nobody else can open it.</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 66, "</textarea></label><p class=\"field-note\">Only you and moderators see your report. Reporting doesn't claim the pick.</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -172,7 +172,7 @@ type Repository interface {
 	Decide(context.Context, string, string, Review) (Outcome, error)
 	Appeal(context.Context, string, string, string) error
 	// ReportPick, PickCase and DecidePick are the pick equivalents. A report
-	// by someone holding an unclaimed pick's link (linkHash) claims it.
+	// by someone holding an unclaimed pick's link (linkHash) leaves it unclaimed.
 	ReportPick(ctx context.Context, who, pick string, linkHash []byte, reason, text string) (Report, bool, error)
 	PickCase(context.Context, string, string, CaseQuery) (Case, error)
 	DecidePick(context.Context, string, string, Review) (Outcome, error)
@@ -254,7 +254,7 @@ func (s *Service) Report(ctx context.Context, who, post, reason, text string) (R
 }
 
 // ReportPick privately reports a pick's reason. The reporter is its
-// recipient, or holds its unclaimed link (linkHash), which claims it.
+// recipient, or holds its unclaimed link (linkHash).
 func (s *Service) ReportPick(ctx context.Context, who, pick string, linkHash []byte, reason, text string) (Report, bool, error) {
 	if err := identity(who); err != nil {
 		return Report{}, false, err

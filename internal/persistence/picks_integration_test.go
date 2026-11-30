@@ -124,6 +124,15 @@ func TestMariaDBPickSwaps(t *testing.T) {
 	if err := follows.Read(ctx, maya.ID, items[0].ID); err != nil {
 		t.Fatal(err)
 	}
+	clock = clock.Add(time.Second)
+	retry, err := svc.React(ctx, alex.ID, created.Pick.ID, "", picks.ReactionSaved)
+	if err != nil || retry.ReactedAt == nil || !retry.ReactedAt.Equal(*reacted.ReactedAt) {
+		t.Fatalf("identical reaction changed its timestamp: %v", err)
+	}
+	if items := inbox(maya.ID); len(items) != 1 || !items[0].Read {
+		t.Fatal("identical reaction made the notification unread")
+	}
+	clock = now
 	if _, err := svc.React(ctx, alex.ID, created.Pick.ID, "", picks.ReactionNotForMe); err != nil {
 		t.Fatal(err)
 	}
@@ -215,9 +224,17 @@ func TestMariaDBPickSwaps(t *testing.T) {
 	if _, err := svc.Open(ctx, sam.ID, other.LinkURL); !errors.Is(err, picks.ErrClosed) {
 		t.Fatalf("expired link: %v", err)
 	}
+	if _, err := svc.Open(ctx, maya.ID, other.LinkURL); !errors.Is(err, picks.ErrClosed) {
+		t.Fatalf("sender opened expired link: %v", err)
+	}
 	clock = now
 	if err := svc.Withdraw(ctx, maya.ID, created.Pick.ID); err != nil {
 		t.Fatal(err)
+	}
+	for _, who := range []string{maya.ID, alex.ID} {
+		if _, err := svc.Open(ctx, who, link); !errors.Is(err, picks.ErrClosed) {
+			t.Fatalf("participant opened withdrawn link: %v", err)
+		}
 	}
 	if seen, err := svc.Get(ctx, alex.ID, created.Pick.ID); err != nil || seen.Pick.Reason != "" || seen.Pick.Withheld != picks.StatusWithdrawn || seen.Pick.CanReact {
 		t.Fatalf("withdrawn for the recipient: %+v %v", seen.Pick, err)
@@ -290,5 +307,40 @@ func TestMariaDBPickSwaps(t *testing.T) {
 	}
 	if queue, err := m.Queue(ctx, mod.ID, url.Values{}); err != nil || len(queue.Items) != 1 || queue.Items[0].PendingAppeals != 1 {
 		t.Fatalf("appeal in queue: %+v %v", queue, err)
+	}
+
+	// Two people hit Saved it together. Only the recipient gets a bookmark.
+	contest, err := svc.Create(ctx, maya.ID, past.Item.ID, "One for you", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type claim struct {
+		who string
+		err error
+	}
+	start := make(chan struct{})
+	results := make(chan claim, 2)
+	for _, who := range []string{alex.ID, sam.ID} {
+		go func() {
+			<-start
+			_, err := svc.React(ctx, who, contest.Pick.ID, contest.LinkURL, picks.ReactionSaved)
+			results <- claim{who, err}
+		}()
+	}
+	close(start)
+	winners := 0
+	for range 2 {
+		result := <-results
+		_, saveErr := p.Saved().Get(ctx, result.who, past.Item.ID)
+		switch {
+		case result.err == nil && saveErr == nil:
+			winners++
+		case errors.Is(result.err, picks.ErrNotFound) && errors.Is(saveErr, saved.ErrNotFound):
+		default:
+			t.Fatalf("inconsistent concurrent claim: reaction=%v bookmark=%v", result.err, saveErr)
+		}
+	}
+	if winners != 1 {
+		t.Fatalf("concurrent winners: %d", winners)
 	}
 }

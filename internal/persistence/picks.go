@@ -208,11 +208,11 @@ func (r *PickRepository) React(ctx context.Context, viewer, id string, linkHash 
 		return picks.Record{}, safeError("pick reaction", err)
 	}
 	defer tx.Rollback()
-	var sender, recipient string
+	var sender, recipient, previousReaction string
 	var hash []byte
 	var closed, expired bool
-	err = tx.QueryRowContext(ctx, `SELECT account_id,COALESCE(recipient_id,''),link_hash,revoked_at IS NOT NULL OR hidden_at IS NOT NULL,expires_at<=? FROM picks WHERE pick_id=? FOR UPDATE`, now, id).
-		Scan(&sender, &recipient, &hash, &closed, &expired)
+	err = tx.QueryRowContext(ctx, `SELECT account_id,COALESCE(recipient_id,''),COALESCE(reaction,''),link_hash,revoked_at IS NOT NULL OR hidden_at IS NOT NULL,expires_at<=? FROM picks WHERE pick_id=? FOR UPDATE`, now, id).
+		Scan(&sender, &recipient, &previousReaction, &hash, &closed, &expired)
 	if errors.Is(err, sql.ErrNoRows) {
 		return picks.Record{}, picks.ErrNotFound
 	}
@@ -228,6 +228,9 @@ func (r *PickRepository) React(ctx context.Context, viewer, id string, linkHash 
 		return picks.Record{}, picks.ErrNotFound
 	case closed || (recipient == "" && expired):
 		return picks.Record{}, picks.ErrClosed
+	}
+	if previousReaction == reaction {
+		return scanPick(tx.QueryRowContext(ctx, `SELECT `+pickColumns+pickJoin+` WHERE k.pick_id=?`, id))
 	}
 	if _, err = tx.ExecContext(ctx, `UPDATE picks SET recipient_id=?,reaction=?,reacted_at=? WHERE pick_id=?`, viewer, reaction, now, id); err != nil {
 		return picks.Record{}, safeError("pick reaction", err)

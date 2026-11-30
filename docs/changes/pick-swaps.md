@@ -8,6 +8,9 @@
   leaves it available for the first friend to react.
 - “Saved it” records the bookmark and reaction together. A rejected claim
   leaves the account’s saved events unchanged. See [pick swaps](../picks.md).
+- Repeating a reaction keeps its original time and leaves read notifications
+  read. Withdrawing closes the share link for both participants; their records
+  remain accessible from **Your picks**.
 
 ### 2026-11-28 — Pick swaps
 

@@ -44,7 +44,7 @@ func TestMariaDBReviewServer(t *testing.T) {
 	m := server.Manifest()
 	t.Logf("review server listening on %s (scenario %s)", m.BaseURL, m.Scenario)
 	for _, name := range slices.Sorted(maps.Keys(m.ScenarioPaths)) {
-		t.Logf("scenario %s: %s%s", name, m.BaseURL, m.ScenarioPaths[name])
+		t.Logf("scenario path in private manifest: %s", name)
 	}
 	t.Logf("storage states and manifest: %s", stateDir)
 	if m.Scenario == "reminder-email" {
