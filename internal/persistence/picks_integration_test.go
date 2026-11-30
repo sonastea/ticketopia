@@ -228,6 +228,13 @@ func TestMariaDBPickSwaps(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := moderation.New(p.Moderation())
+	if _, err := m.PickCase(ctx, mod.ID, rude.Pick.ID, url.Values{}); !errors.Is(err, moderation.ErrNotFound) {
+		t.Fatalf("moderator read unreported pick: %v", err)
+	}
+	initialVersion := int64(0)
+	if _, err := m.DecidePick(ctx, mod.ID, rude.Pick.ID, moderation.Review{Action: "hide", Reason: "Review", ExpectedVersion: &initialVersion, ExpectedUpdatedAt: rude.Pick.CreatedAt}); !errors.Is(err, moderation.ErrNotFound) {
+		t.Fatalf("moderator decided unreported pick: %v", err)
+	}
 	if _, _, err := m.ReportPick(ctx, sam.ID, rude.Pick.ID, nil, "abuse", ""); !errors.Is(err, moderation.ErrNotFound) {
 		t.Fatalf("report without the link: %v", err)
 	}

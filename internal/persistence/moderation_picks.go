@@ -204,7 +204,8 @@ func (r *ModerationRepository) PickCase(ctx context.Context, who, pick string, q
 	}
 	defer tx.Rollback()
 	c := moderation.Case{Kind: moderation.SubjectPick, Reports: []moderation.ReviewReport{}, Decisions: []moderation.Decision{}, Appeals: []moderation.Appeal{}}
-	c.Pick, err = scanPickSubject(tx.QueryRowContext(ctx, `SELECT `+pickSubjectColumns+` FROM picks k JOIN event_snapshots e ON e.event_id=k.event_id WHERE k.pick_id=?`, pick))
+	c.Pick, err = scanPickSubject(tx.QueryRowContext(ctx, `SELECT `+pickSubjectColumns+` FROM picks k JOIN event_snapshots e ON e.event_id=k.event_id WHERE k.pick_id=?
+ AND EXISTS (SELECT 1 FROM moderation_reports r WHERE r.pick_id=k.pick_id)`, pick))
 	if errors.Is(err, sql.ErrNoRows) {
 		return moderation.Case{}, moderation.ErrNotFound
 	}
@@ -284,7 +285,8 @@ func (r *ModerationRepository) DecidePick(ctx context.Context, who, pick string,
 	var version int64
 	var created time.Time
 	var hidden bool
-	err = tx.QueryRowContext(ctx, `SELECT account_id,review_version,created_at,hidden_at IS NOT NULL FROM picks WHERE pick_id=? FOR UPDATE`, pick).Scan(&sender, &version, &created, &hidden)
+	err = tx.QueryRowContext(ctx, `SELECT account_id,review_version,created_at,hidden_at IS NOT NULL FROM picks k WHERE pick_id=?
+ AND EXISTS (SELECT 1 FROM moderation_reports r WHERE r.pick_id=k.pick_id) FOR UPDATE`, pick).Scan(&sender, &version, &created, &hidden)
 	if errors.Is(err, sql.ErrNoRows) {
 		return moderation.Outcome{}, moderation.ErrNotFound
 	}
