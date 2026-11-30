@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Ticketopia API
-  version: 1.38.0
+  version: 1.39.0
   license:
     name: MIT
     identifier: MIT
@@ -328,7 +328,7 @@ paths:
     get:
       operationId: getReadiness
       summary: Check whether the initialized server is accepting traffic
-      description: Does not call external APIs or the cache. Returns 503 once the application shutdown context is cancelled.
+      description: Checks configured persistence readiness and shutdown state. Does not call the event provider or cache.
       responses:
         '200':
           description: The server is initialized and not shutting down.
@@ -336,7 +336,7 @@ paths:
             text/plain:
               schema: {type: string, example: "ok\n"}
         '503':
-          description: The server is shutting down.
+          description: Persistence is not ready or the server is shutting down.
           content:
             text/plain:
               schema: {type: string, example: "not ready\n"}
@@ -4026,6 +4026,23 @@ components:
             missing: {type: integer, minimum: 0, description: 'Listings with no advertised price when first seen, or never observed by collection.'}
             other_currency: {type: integer, minimum: 0}
             enough: {type: boolean}
+            by_day:
+              type: object
+              description: Uses the same capped listing window as genres, excluding listings without a known local date on the latest schedule. Groups first-observed advertised minimums by currency, price type and fee information. Among bases with ten or more listings in each day group, selects the largest combined count (ties by currency, type, then fees). Its currency may differ from prices.currency. Omitted if none qualify. Unspecified fees may differ between listings.
+              required: [currency, type, fees, mon_thu, fri_sun]
+              properties:
+                currency: {type: string}
+                type: {type: string}
+                fees: {type: string, enum: [included, excluded, unspecified]}
+                mon_thu: {$ref: '#/components/schemas/VenueDayPrices'}
+                fri_sun: {$ref: '#/components/schemas/VenueDayPrices'}
+    VenueDayPrices:
+      type: object
+      required: [median, priced, listings]
+      properties:
+        median: {type: string, description: Median advertised minimum rounded to cents.}
+        priced: {type: integer, minimum: 10}
+        listings: {type: integer, minimum: 10, description: All listings in this group including those without a comparable price.}
     EventHistory:
       type: object
       required: [first_seen, last_seen, last_changed, changes, next_before]

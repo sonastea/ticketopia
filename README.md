@@ -44,6 +44,7 @@ for manual checks, pilot feedback, and Kubernetes checks after deployment.
 - [x] Persist observations and schedule budgeted city/date refreshes in MariaDB.
 - [x] Power Discover/API with the durable catalog, coverage-aware fallback, and dated event history.
 - [x] Discover across all Ticketmaster event categories with compatible filters.
+- [x] Compare [venue entry prices](docs/venue-profiles.md) for Monday–Thursday and Friday–Sunday when both groups have enough comparable listings.
 
 ### Personal radar
 

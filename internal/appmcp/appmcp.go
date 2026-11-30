@@ -180,6 +180,8 @@ func NewServer(d Deps) *mcp.Server {
 				"and for listings dated in the past year and upcoming: genres (listings counted once by primary genre, with other and unknown counts, " +
 				"and the from/to dates they span) and prices (the median, low and high of each listing's lowest advertised price when first seen, " +
 				"in one currency, only when enough is true; priced, missing and other_currency say how many listings each figure rests on). " +
+				"Optional prices.by_day compares Monday–Thursday with Friday–Sunday in the same capped window, using latest known local dates. " +
+				"Quote its own currency, type, fee status and priced/total counts: the largest qualifying basis has at least ten listings per group and may differ from the overall currency. " +
 				"These describe observed Ticketmaster listings, which may be only part of the venue's programme: advertised prices, not checkout totals. " +
 				"A venue never seen in a stored listing is not found."},
 			toolErrors(d, func(ctx context.Context, in venueInput) (models.VenueProfile, error) {

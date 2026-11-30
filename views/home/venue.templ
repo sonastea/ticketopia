@@ -77,6 +77,19 @@ templ Venue(p VenuePage) {
 						<p class="venue-price"><span class="venue-price-value">{ venuePrice(p.Profile.Prices, p.Profile.Prices.Median) }</span> <span class="venue-price-label">median of each listing's lowest advertised price</span></p>
 						<p>{ "Listings ranged from " + venuePrice(p.Profile.Prices, p.Profile.Prices.Low) + " to " + venuePrice(p.Profile.Prices, p.Profile.Prices.High) + "." }</p>
 						<p class="field-note">{ venuePriceSample(p.Profile.Prices, p.Profile.Genres) } These are advertised listing prices from when Ticketopia first saw each listing, not checkout totals or available tickets.</p>
+						if c := p.Profile.Prices.ByDay; c != nil {
+							<h3>Median advertised minimum by day</h3>
+							<p><strong>Monday–Thursday:</strong> { fmt.Sprintf("%s %s (%d of %d listings)", c.Currency, c.MonThu.Median, c.MonThu.Priced, c.MonThu.Listings) }</p>
+							<p><strong>Friday–Sunday:</strong> { fmt.Sprintf("%s %s (%d of %d listings)", c.Currency, c.FriSun.Median, c.FriSun.Priced, c.FriSun.Listings) }</p>
+							<p class="field-note">{ fmt.Sprintf("For each day group, the count shows which listings in this sample had a %s %s price with the same fee information when first seen. Totals include all listings in the group with a known local date on the latest schedule.", c.Currency, c.Type) }
+								if c.Fees == "unspecified" {
+									Ticketmaster doesn't say whether these prices include fees.
+								} else {
+									{ fmt.Sprintf("Fees are %s.", c.Fees) }
+								}
+								Different shows play on different days; these medians don't measure savings.
+							</p>
+						}
 					} else {
 						<p>{ fmt.Sprintf("Not enough priced listings yet: %d of the %d needed.", p.Profile.Prices.Priced, minVenuePrices) }</p>
 						<p class="field-note">Advertised prices are summarized once enough listings here have one.</p>

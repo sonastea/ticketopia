@@ -4,6 +4,11 @@
 
 ## Unreleased
 
+### 2026-11-30 — Venue price comparison, contract v1.39.0
+
+- The venue profile response includes optional `prices.by_day` sample counts
+  and medians. See [venue profiles](../venue-profiles.md).
+
 ### 2026-11-28 — Pick swaps, contract v1.38.0
 
 - Adds `/api/v1/me/picks` (list, send), `/api/v1/me/picks/{pick_id}` (read,
@@ -86,12 +91,3 @@
   `connections=mine` when signed in) and `PUT`/`DELETE
   /api/v1/posts/{post_id}/reactions/same-question`. `DiscussionPost` gains
   required `same_question_count`, `same_question` and `first_post`.
-
-### 2026-11-15 — Event community not-found, contract v1.28.0
-
-- `GET /api/v1/events/{event_id}/community` answers 404 `event_not_found` for
-  an ID that names no event; an event with no activity still reports zeros,
-  as does any event while the provider can't be reached. Every collection's
-  limit error now reads `limit: use an integer from 1 to 100` (event search,
-  notifications and followed discussions said otherwise), and every malformed
-  event ID `event_id: use a ticketmaster: prefixed ID`.

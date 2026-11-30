@@ -26,7 +26,7 @@ const (
 // awaiting a detail check), and for listings dated from since, its genre counts and each
 // listing's first-observed price ranges (nil if never observed).
 type VenueReader interface {
-	VenueProfile(ctx context.Context, id string, now time.Time, since string, upcoming int, freshFor time.Duration) (models.VenueProfile, [][]models.PriceRange, error)
+	VenueProfile(ctx context.Context, id string, now time.Time, since string, upcoming int, freshFor time.Duration) (models.VenueProfile, []VenueListingPrice, error)
 	VenueStored(ctx context.Context, id string) (bool, error)
 }
 
@@ -58,7 +58,12 @@ func (s *Service) VenueProfile(ctx context.Context, id string) (models.VenueProf
 	if err != nil {
 		return models.VenueProfile{}, err
 	}
-	p.Prices = SummarizePrices(prices)
+	ranges := make([][]models.PriceRange, len(prices))
+	for i, listing := range prices {
+		ranges[i] = listing.Ranges
+	}
+	p.Prices = SummarizePrices(ranges)
+	p.Prices.ByDay = compareVenueDays(prices)
 	return p, nil
 }
 
@@ -113,13 +118,89 @@ func SummarizePrices(listings [][]models.PriceRange) models.VenuePrices {
 	if !out.Enough {
 		return out
 	}
+	m := medianPrice(values)
+	low, high := values[0].FloatString(2), values[len(values)-1].FloatString(2)
+	out.Median, out.Low, out.High = &m, &low, &high
+	return out
+}
+
+// medianPrice sorts a non-empty sample in place.
+func medianPrice(values []*big.Rat) string {
 	slices.SortFunc(values, func(a, b *big.Rat) int { return a.Cmp(b) })
 	median := values[len(values)/2]
 	if len(values)%2 == 0 {
 		median = new(big.Rat).Add(values[len(values)/2-1], values[len(values)/2])
 		median.Quo(median, big.NewRat(2, 1))
 	}
-	money := func(v *big.Rat) *string { s := v.FloatString(2); return &s }
-	out.Median, out.Low, out.High = money(median), money(values[0]), money(values[len(values)-1])
-	return out
+	return median.FloatString(2)
+}
+
+type VenueListingPrice struct {
+	LocalDate string
+	Ranges    []models.PriceRange
+}
+
+func compareVenueDays(listings []VenueListingPrice) *models.VenueDayComparison {
+	type basis [3]string // currency, price type, fee treatment
+	type sample [2][]*big.Rat
+	groups := map[basis]*sample{}
+	var totals [2]int
+	for _, listing := range listings {
+		date, err := time.Parse(time.DateOnly, listing.LocalDate)
+		if err != nil {
+			continue
+		}
+		day := 0
+		if date.Weekday() == time.Friday || date.Weekday() == time.Saturday || date.Weekday() == time.Sunday {
+			day = 1
+		}
+		totals[day]++
+		mins := map[basis]*big.Rat{}
+		for _, r := range listing.Ranges {
+			if r.Currency == "" || r.Min == nil || r.Type == "" {
+				continue
+			}
+			v, ok := new(big.Rat).SetString(*r.Min)
+			if !ok || v.Sign() < 0 {
+				continue
+			}
+			fees := "unspecified"
+			if r.FeesIncluded != nil {
+				if *r.FeesIncluded {
+					fees = "included"
+				} else {
+					fees = "excluded"
+				}
+			}
+			key := basis{r.Currency, r.Type, fees}
+			if prev := mins[key]; prev == nil || prev.Cmp(v) > 0 {
+				mins[key] = v
+			}
+		}
+		for key, v := range mins {
+			if groups[key] == nil {
+				groups[key] = new(sample)
+			}
+			groups[key][day] = append(groups[key][day], v)
+		}
+	}
+	var best basis
+	bestCount := 0
+	for key, s := range groups {
+		if min(len(s[0]), len(s[1])) < 10 {
+			continue
+		}
+		n := len(s[0]) + len(s[1])
+		if n > bestCount || (n == bestCount && slices.Compare(key[:], best[:]) < 0) {
+			best, bestCount = key, n
+		}
+	}
+	if bestCount == 0 {
+		return nil
+	}
+	s := groups[best]
+	group := func(day int) models.VenueDayPrices {
+		return models.VenueDayPrices{Median: medianPrice(s[day]), Priced: len(s[day]), Listings: totals[day]}
+	}
+	return &models.VenueDayComparison{Currency: best[0], Type: best[1], Fees: best[2], MonThu: group(0), FriSun: group(1)}
 }

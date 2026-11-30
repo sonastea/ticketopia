@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 2026-11-30 — Venue prices by local show day
+
+- [Venue profiles](../venue-profiles.md) compare first-observed advertised
+  minimums for Monday–Thursday and Friday–Sunday when both samples qualify.
+
 ### 2026-11-28 — Venue profiles
 
 - `/venues/{venue_id}` shows a venue's next shows (one per name), what plays

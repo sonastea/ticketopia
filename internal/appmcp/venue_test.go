@@ -19,8 +19,9 @@ func (fakeVenues) VenueProfile(_ context.Context, id string) (models.VenueProfil
 	median := "45.00"
 	return models.VenueProfile{Venue: models.FollowTarget{Kind: "venue", ID: id, Name: "The Hall"},
 		Upcoming: []models.VenueShow{{Event: models.Event{ID: "ticketmaster:E1", Name: "Opening night"}, Dates: 3}},
-		Genres:   models.VenueGenreMix{Listings: 8, Items: []models.VenueGenre{{ID: "g", Name: "Rock", Count: 5}}, Unknown: 3},
-		Prices:   models.VenuePrices{Currency: "USD", Median: &median, Priced: 6, Missing: 2, Enough: true}}, nil
+		Genres:   models.VenueGenreMix{Listings: 42, Items: []models.VenueGenre{{ID: "g", Name: "Rock", Count: 39}}, Unknown: 3},
+		Prices: models.VenuePrices{Currency: "USD", Median: &median, Priced: 22, OtherCurrency: 20, Enough: true,
+			ByDay: &models.VenueDayComparison{Currency: "EUR", Type: "standard", Fees: "unspecified", MonThu: models.VenueDayPrices{Median: "15.00", Priced: 10, Listings: 32}, FriSun: models.VenueDayPrices{Median: "18.00", Priced: 10, Listings: 10}}}}, nil
 }
 
 // venue_profile is public: it answers without sign-in, with the service's
@@ -44,7 +45,8 @@ func TestVenueProfileTool(t *testing.T) {
 	}
 	venue, _ := out["venue"].(map[string]any)
 	prices, _ := out["prices"].(map[string]any)
-	if venue["name"] != "The Hall" || prices["median"] != "45.00" || prices["enough"] != true {
+	byDay, _ := prices["by_day"].(map[string]any)
+	if venue["name"] != "The Hall" || prices["median"] != "45.00" || prices["enough"] != true || prices["currency"] != "USD" || byDay["currency"] != "EUR" {
 		t.Fatalf("profile: %v", out)
 	}
 	if result, _ := call(t, s, "venue_profile", map[string]any{"venue_id": "ticketmaster:Nowhere"}); !result.IsError || !strings.Contains(text(result), "venue not found") {

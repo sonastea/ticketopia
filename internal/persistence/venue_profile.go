@@ -55,7 +55,7 @@ func (r *DiscoveryRepository) VenueStored(ctx context.Context, id string) (bool,
 // each listing's first-observed price ranges (nil when collection never
 // observed it). Unknown venues, and venues without a stored listing, are
 // discovery.ErrVenueNotFound.
-func (r *DiscoveryRepository) VenueProfile(ctx context.Context, id string, now time.Time, since string, upcoming int, freshFor time.Duration) (models.VenueProfile, [][]models.PriceRange, error) {
+func (r *DiscoveryRepository) VenueProfile(ctx context.Context, id string, now time.Time, since string, upcoming int, freshFor time.Duration) (models.VenueProfile, []discovery.VenueListingPrice, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.timeout)
 	defer cancel()
 	var p models.VenueProfile
@@ -129,17 +129,18 @@ func (r *DiscoveryRepository) VenueProfile(ctx context.Context, id string, now t
 
 	// The window's newest listings, read once: genres and prices come from
 	// the same rows, so their counts always agree.
-	prices := [][]models.PriceRange{}
+	prices := []discovery.VenueListingPrice{}
 	genres := map[string]*models.VenueGenre{}
 	order := []string{}
 	named := 0
-	err = queryRowsTx(ctx, tx, `SELECT w.day,w.classifications,JSON_EXTRACT(o.snapshot,'$.price_ranges') FROM (
- SELECT e.event_id,e.classifications,`+venueDay+` day`+venueListings+` AND `+venueDay+`>=? ORDER BY day DESC,e.event_id LIMIT ?) w
- LEFT JOIN event_history_state h ON h.event_id=w.event_id LEFT JOIN event_observations o ON o.event_id=h.event_id AND o.observed_at=h.first_seen`,
+	err = queryRowsTx(ctx, tx, `SELECT w.day,COALESCE(w.local_date,''),w.classifications,JSON_EXTRACT(o.snapshot,'$.price_ranges') FROM (
+ SELECT e.event_id,e.local_date,e.classifications,`+venueDay+` day`+venueListings+` AND `+venueDay+`>=? ORDER BY day DESC,e.event_id LIMIT ?) w
+ LEFT JOIN event_history_state h ON h.event_id=w.event_id LEFT JOIN event_observations o ON o.event_id=h.event_id AND o.observed_at=h.first_seen
+ ORDER BY w.day DESC,w.event_id`,
 		[]any{id, models.UpsellType, since, venueListingCap + 1}, func(rows *sql.Rows) error {
-			var day string
+			var day, localDate string
 			var classes, raw []byte
-			if err := rows.Scan(&day, &classes, &raw); err != nil {
+			if err := rows.Scan(&day, &localDate, &classes, &raw); err != nil {
 				return err
 			}
 			if p.Genres.Listings == venueListingCap {
@@ -162,7 +163,7 @@ func (r *DiscoveryRepository) VenueProfile(ctx context.Context, id string, now t
 			if raw != nil && json.Unmarshal(raw, &ranges) != nil {
 				ranges = nil
 			}
-			prices = append(prices, ranges)
+			prices = append(prices, discovery.VenueListingPrice{LocalDate: localDate, Ranges: ranges})
 			return nil
 		})
 	if err != nil {

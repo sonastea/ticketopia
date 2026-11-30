@@ -17,8 +17,10 @@ func TestVenuePageStates(t *testing.T) {
 			Genres: models.VenueGenreMix{Listings: 40, From: &from, To: &to, Items: []models.VenueGenre{{ID: "r", Name: "Rock", Count: 30}}, Other: 6, Unknown: 4},
 			Prices: models.VenuePrices{Currency: "USD", Median: &median, Low: &low, High: &high, Priced: 30, Missing: 10, Enough: true},
 		}}
+	full.Profile.Prices.ByDay = &models.VenueDayComparison{Currency: "USD", Type: "standard", Fees: "unspecified", MonThu: models.VenueDayPrices{Median: "35.00", Priced: 10, Listings: 15}, FriSun: models.VenueDayPrices{Median: "52.00", Priced: 12, Listings: 25}}
 	body := renderNeighbor(t, Venue(full))
 	for _, want := range []string{"<h1>The Hall</h1>", "Los Angeles", "Long Run", "3 upcoming dates", "Browse this venue in Discover",
+		"USD 35.00 (10 of 15 listings)", "USD 52.00 (12 of 25 listings)", "whether these prices include fees",
 		"venue_id=ticketmaster%3AHall", "fold=&amp;", "end_date=", "Based on 40 listings seen on Ticketmaster dated Dec 1, 2025 to Dec 20, 2026.", "Rock",
 		"inline-size: 75.0%", "6 in other genres", "4 without a listed genre", "USD 45.00", "USD 20.00 to USD 150.00",
 		"30 priced listings dated Dec 1, 2025 to Dec 20, 2026; 10 had no advertised price", "not checkout totals", `action="/follows/venue/ticketmaster:Hall"`,

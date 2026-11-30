@@ -66,6 +66,8 @@ var scenarios = map[string]scenario{
 		seed: seedHelpfulUpdates},
 	"venue-tips": {description: "Adds two past shows at the first event's venue with Helpful tips and a reply, so that event's Questions & tips shows \"From past shows at this venue\" and the past shows use after-show prompts.",
 		seed: seedVenueTips},
+	"venue-prices": {description: "A stored venue with ten Thursday shows priced at USD 20 and ten Friday shows priced at USD 30, for the venue profile comparison.",
+		stored: true, events: venuePriceEvents, seed: seedVenuePrices},
 	"pick-swaps": {description: "Resumes notifications and fills pick swaps: the owner's pick that other saved, with other's pick back waiting for the owner (pick_back); an open link from other for the owner to claim (pick_link); the owner's own open link (owner_pick_link); and a pick from other that the owner reported, in the moderator's queue (moderation_pick).",
 		seed: seedPicks},
 	"discovery-passport": {description: "Fills the owner's private passport at /me/passport: a past show marked Went (attended), a venue follow with a profile, and a next discovery with a three-date run. Another account saves upcoming listings at three new Chicago venues, so they show only as the owner's suggestions (clear the next discovery to see them).",
@@ -382,6 +384,38 @@ func (f *fixture) seed(sc scenario) error {
 }
 
 const removedUpstream = "Removed upstream: harbor jazz night"
+
+func venuePriceEvents(newEvent func(string) models.EventDetail) []fixtureEvent {
+	var events []fixtureEvent
+	var thursday time.Time
+	for i := range 20 {
+		d := newEvent(fmt.Sprintf("Price comparison show %d", i+1))
+		if i == 0 {
+			start := *d.Item.Start.DateTime
+			thursday = start.AddDate(0, 0, (int(time.Thursday-start.Weekday())+7)%7)
+		}
+		start := thursday.AddDate(0, 0, 7*(i/2)+i%2)
+		date := start.Format(time.DateOnly)
+		d.Item.Start.LocalDate, d.Item.Start.DateTime = &date, &start
+		v := &d.Item.Venues[0]
+		v.ID, v.Name = "ticketmaster:review-price-hall", "Price Comparison Hall"
+		price := "20.00"
+		if i%2 == 1 {
+			price = "30.00"
+		}
+		d.Item.PriceRanges = []models.PriceRange{{Type: "standard", Currency: "USD", Min: &price, Max: &price}}
+		events = append(events, fixtureEvent{detail: d})
+	}
+	return events
+}
+
+func seedVenuePrices(f *fixture, events []models.EventDetail) (map[string]string, error) {
+	if _, err := f.discovery.Events(f.ctx, f.queries[0]); err != nil {
+		return nil, err
+	}
+	f.discovery.WaitRefreshes()
+	return map[string]string{"venue": "/venues/" + events[0].Item.Venues[0].ID}, nil
+}
 
 // removedEvents adds the event the provider later stops returning. It has no
 // detail cache entry, so its page reads the provider (404) and then falls back

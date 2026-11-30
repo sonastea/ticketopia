@@ -1,0 +1,5 @@
+# These GET probes accept no input and have no implemented client-error response.
+internal/api/openapi.yaml:
+  operation-4xx-response:
+    - '#/paths/~1healthz/get/responses'
+    - '#/paths/~1readyz/get/responses'

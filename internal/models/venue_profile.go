@@ -57,10 +57,25 @@ type VenuePrices struct {
 	// Priced listings had a price in Currency when first seen; Missing had
 	// none (or were never observed by collection); OtherCurrency were priced
 	// in another currency and are left out.
-	Priced        int  `json:"priced"`
-	Missing       int  `json:"missing"`
-	OtherCurrency int  `json:"other_currency"`
-	Enough        bool `json:"enough"`
+	Priced        int                 `json:"priced"`
+	Missing       int                 `json:"missing"`
+	OtherCurrency int                 `json:"other_currency"`
+	Enough        bool                `json:"enough"`
+	ByDay         *VenueDayComparison `json:"by_day,omitempty"`
+}
+
+type VenueDayComparison struct {
+	Currency string         `json:"currency"`
+	Type     string         `json:"type"`
+	Fees     string         `json:"fees"`
+	MonThu   VenueDayPrices `json:"mon_thu"`
+	FriSun   VenueDayPrices `json:"fri_sun"`
+}
+
+type VenueDayPrices struct {
+	Median   string `json:"median"`
+	Priced   int    `json:"priced"`
+	Listings int    `json:"listings"`
 }
 
 // MinVenuePrices is the fewest priced listings a median is shown for.

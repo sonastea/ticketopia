@@ -3,6 +3,7 @@ package persistence
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -133,5 +134,37 @@ func TestMariaDBVenueProfile(t *testing.T) {
 	}
 	if svc.VenueStored(t.Context(), "ticketmaster:FollowedOnly") || !svc.VenueStored(t.Context(), venue) {
 		t.Fatal("VenueStored must require a stored listing")
+	}
+	// Keep the first price but group by the latest schedule. The first of
+	// eleven Thursdays moves to Friday, giving ten priced shows on each side.
+	thursday := now.AddDate(0, 0, int(time.Thursday-now.Weekday())+7)
+	for i := range 20 {
+		start, price := thursday, "10.00"
+		if i >= 11 {
+			start, price = thursday.AddDate(0, 0, 1), "20.00"
+		}
+		id := fmt.Sprintf("VPCompare%d", i)
+		listing(id, "Comparison show", start, "onsale", jazz, price, "99.99")
+		execSQL(t, f.admin, `UPDATE `+f.runtime.Database+`.event_observations SET snapshot=JSON_SET(snapshot,'$.price_ranges[0].type','standard') WHERE event_id=?`, "ticketmaster:"+id)
+	}
+	execSQL(t, p.db, `UPDATE events SET local_date=? WHERE event_id='ticketmaster:VPCompare0'`, thursday.AddDate(0, 0, 1).Format(time.DateOnly))
+	profile, err = svc.VenueProfile(t.Context(), venue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	comp := profile.Prices.ByDay
+	if comp == nil || comp.MonThu.Priced != 10 || comp.MonThu.Median != "10.00" || comp.FriSun.Priced != 10 || comp.FriSun.Median != "20.00" {
+		t.Fatalf("first prices by latest local date: %+v", comp)
+	}
+	listing("VPUnpriced", "No price", thursday, "onsale", jazz, "", "")
+	listing("VPUTC", "Instant only", thursday, "onsale", jazz, "7.00", "7.00")
+	execSQL(t, p.db, `UPDATE events SET local_date=NULL WHERE event_id='ticketmaster:VPUTC'`)
+	profile, err = svc.VenueProfile(t.Context(), venue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after := profile.Prices.ByDay
+	if after == nil || after.MonThu.Listings != comp.MonThu.Listings+1 || after.MonThu.Priced != comp.MonThu.Priced || after.FriSun != comp.FriSun {
+		t.Fatalf("day denominators before %+v after %+v", comp, after)
 	}
 }

@@ -86,10 +86,9 @@ documentation rules with:
 npx --yes @redocly/cli lint internal/api/openapi.yaml
 ```
 
-The default recommended rules currently emit two `operation-4xx-response`
-warnings for `/healthz` and `/readyz`. The GET probes have no request-validation
-errors to document; the contract is valid despite those warnings. Do not invent
-unsupported responses just to satisfy a generic lint rule.
+The two GET probes have no request-validation errors to document.
+`.redocly.lint-ignore.yaml` exempts only their response maps from the
+`operation-4xx-response` rule; other operations and rules are still checked.
 
 When changing an HTTP API:
 

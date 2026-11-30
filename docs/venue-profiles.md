@@ -28,6 +28,13 @@ what is coming up, what plays here, and what entry costs.
   currencies counts toward each, so the choice never depends on the provider's
   range order. Only shown with at least 5 priced listings; otherwise the page
   says how many it has.
+- **Median advertised minimum by day:** Monday–Thursday and Friday–Sunday
+  appear only when each has at least ten priced listings on the same currency,
+  price type and fee basis. Unspecified fees stay separate from included or
+  excluded fees. Each group shows priced versus total listings with known
+  local dates, using the latest stored schedule even after a reschedule.
+  The largest qualifying combined sample wins; ties sort by
+  currency, type and fee basis. Differences can reflect different shows.
 
 Every figure states its basis: how many listings, their date span, how many had
 no price or another currency. Copy says these are observed Ticketmaster listings,
@@ -86,5 +93,6 @@ follows.
 - `TestSummarizePrices`, `TestVenuePageStates`, `TestVenueProfileRoutes` and
   `TestVenueProfileTool`: the price summary, page states, routes and the agent
   tool.
-- Browser checks on the review server's stored-catalog scenarios
-  (`discover-last-known`, `populated`), which collect venues and observations.
+- Use the `venue-prices` review scenario for a full comparison: Price
+  Comparison Hall has ten Thursday listings at USD 20 and ten Friday listings
+  at USD 30. `discover-last-known` and `populated` cover sparse profiles.
