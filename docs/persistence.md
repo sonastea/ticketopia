@@ -386,8 +386,10 @@ Recovery is a reviewed operator action, not automatic rollback or a blind retry:
 
 ### Rolling-update compatibility
 
-This binary supports **clean schema version 32 only**. Versions 0–31 and 33+ are rejected.
-Partial schemas/missing columns or non-InnoDB tables fail startup. The v31-to-v32
+This binary supports **clean schema version 33 only**. Versions 0–32 and 34+ are rejected.
+Drain v32 writers before migrating: v33 backfills `event_snapshots.min_usd`
+from stored advertised USD ranges and keeps it current with each newer snapshot.
+No new grants are required. Partial schemas/missing columns or non-InnoDB tables fail startup. The v31-to-v32
 upgrade adds the `picks` and `pick_notifications` tables for [pick swaps](picks.md)
 and makes `moderation_reports.post_id` and `moderation_decisions.post_id`
 nullable beside a new `pick_id` (exactly one is set; existing rows keep their

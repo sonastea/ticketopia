@@ -56,8 +56,10 @@ func TestMariaDBLivePreferenceUpgrade(t *testing.T) {
 	detail := savedDetail("LivePreferenceUpgrade")
 	// Today's discussion writers, which produce the real reply fan-out below,
 	// also read and write schema 24's nullable attribution and read schema 25's
-	// Same question marks. Add them only while seeding and drop them again, so
+	// Same question marks, and project schema 33's minimum USD price. Add
+	// those fields only while seeding and drop them again, so
 	// the upgrade still starts from v16.
+	execSQL(t, db, `ALTER TABLE event_snapshots ADD COLUMN min_usd DECIMAL(30,12) NULL`)
 	execSQL(t, db, `ALTER TABLE discussion_posts ADD COLUMN via_client_name VARCHAR(80) NULL, ADD COLUMN via_client_host VARCHAR(253) NULL`)
 	execSQL(t, db, `CREATE TABLE discussion_same_question (account_id VARBINARY(32) NOT NULL, post_id VARBINARY(32) NOT NULL, created_at DATETIME(6) NOT NULL DEFAULT UTC_TIMESTAMP(6), PRIMARY KEY (post_id, account_id)) ENGINE=InnoDB`)
 	posts := discussions.New(oldPool.Discussions(), discussionDetailFixture{detail})
@@ -72,6 +74,7 @@ func TestMariaDBLivePreferenceUpgrade(t *testing.T) {
 		t.Fatal(err)
 	}
 	execSQL(t, db, `DROP TABLE discussion_same_question`)
+	execSQL(t, db, `ALTER TABLE event_snapshots DROP COLUMN min_usd`)
 	execSQL(t, db, `ALTER TABLE discussion_posts DROP COLUMN via_client_host, DROP COLUMN via_client_name`)
 	// Seed historical rows directly: today's writers require schema 19's
 	// membership revision and schema 20's reminder enrollment, absent here.

@@ -1021,6 +1021,16 @@ func fromPriceLabel(prices []models.PriceRange) string {
 	return "From " + currency + " " + lowest
 }
 
+func cardPrice(prices []models.PriceRange, budget bool) string {
+	if !budget {
+		return fromPriceLabel(prices)
+	}
+	if amount := models.MinimumUSD(prices); amount != nil {
+		return "From USD " + *amount
+	}
+	return "USD price unknown"
+}
+
 func saleLabel(event models.Event) string {
 	if event.PublicSale.Start == nil {
 		return ""

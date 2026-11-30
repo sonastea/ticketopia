@@ -211,6 +211,7 @@ func Handler(d Deps) http.Handler {
 }
 
 type findInput struct {
+	Budget     string  `json:"budget,omitempty" jsonschema:"USD advertised starting-price cap: 25, 50 or 100. Matches first, then listings without a USD minimum. Requires stored catalog."`
 	City       string  `json:"city,omitempty" jsonschema:"city name, for example Chicago"`
 	Country    string  `json:"country,omitempty" jsonschema:"two-letter country code, for example US"`
 	Keyword    string  `json:"keyword,omitempty" jsonschema:"artist, team, venue or event words"`
@@ -231,7 +232,7 @@ func (in findInput) values() url.Values {
 	v := url.Values{}
 	for key, value := range map[string]string{"city": in.City, "country": in.Country, "keyword": in.Keyword,
 		"category_id": in.CategoryID, "start_date": in.StartDate, "end_date": in.EndDate, "sort": in.Sort, "cursor": in.Cursor,
-		"area": in.Area, "fold": in.Fold} {
+		"area": in.Area, "fold": in.Fold, "budget": in.Budget} {
 		if value != "" {
 			v.Set(key, value)
 		}

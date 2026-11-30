@@ -43,7 +43,7 @@ type storedRead struct {
 func storedReadKey(q Query) string {
 	key := q.Values().Encode()
 	if c := q.Cursor; c != nil {
-		key += fmt.Sprintf("|%q|%q|%q|%q|%d", c.Date, c.Time, c.Name, c.ID, c.Total)
+		key += fmt.Sprintf("|%q|%q|%q|%q|%d|%t", c.Date, c.Time, c.Name, c.ID, c.Total, c.BudgetUnknown)
 	}
 	return key
 }

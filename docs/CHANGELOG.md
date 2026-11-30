@@ -4,6 +4,7 @@ Recent feature histories, ordered by latest update, with at most 20 links and
 one entry per feature. Related changes stay in the same feature document. Browse
 [all feature histories](changes/) or open only the feature relevant to your task.
 
+- 2026-11-30 — [Event discovery](changes/discovery.md)
 - 2026-11-28 — [Pick swaps](changes/pick-swaps.md)
 - 2026-11-28 — [Database and persistence](changes/database.md)
 - 2026-11-28 — [OpenAPI contract](changes/openapi.md)
@@ -12,7 +13,6 @@ one entry per feature. Related changes stay in the same feature document. Browse
 - 2026-11-28 — [Discovery passport](changes/discovery-passport.md)
 - 2026-11-28 — [Reliable event history](changes/event-history.md)
 - 2026-11-28 — [Positive event communities](changes/event-communities.md)
-- 2026-11-27 — [Event discovery](changes/discovery.md)
 - 2026-11-26 — [Authentication and accounts](changes/accounts.md)
 - 2026-11-26 — [Container deployment](changes/deployment.md)
 - 2026-11-25 — [App-wide rework](changes/app-rework.md)

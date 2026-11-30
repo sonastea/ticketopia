@@ -12,6 +12,13 @@ implemented visual system.
 
 ## Fetch once, reuse across clients
 
+Discover's optional **Ticket budget (USD)** filter accepts $25, $50, or $100
+in stored-catalog mode (`budget` on the events API and `find_events`).
+Listings with an advertised USD minimum at or below the cap appear first,
+followed by listings without a usable USD minimum. Known higher prices are
+excluded. Both groups keep the selected sort; folded runs use the displayed
+performance's price. Prices may exclude fees and do not guarantee availability.
+
 `internal/discovery` owns Ticketmaster requests, normalization, and caching.
 HTML and JSON handlers call the same service. The browser never receives the
 Ticketmaster key and the server does not call its own HTTP API.

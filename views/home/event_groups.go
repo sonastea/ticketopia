@@ -34,6 +34,7 @@ type discoverRow struct {
 
 // rowMode is how a result row sits in Discover's agenda.
 type rowMode struct {
+	Budget    bool
 	Lead      bool
 	Kind      string
 	Countdown string
@@ -47,13 +48,14 @@ func discoverRows(page SearchPage, now time.Time) []discoverRow {
 	rows := make([]discoverRow, 0, len(events))
 	ascending := page.Filters.Sort == "" || page.Filters.Sort == "date_asc"
 	dated := ascending || page.Filters.Sort == "date_desc"
+	budget := page.Areas && page.Filters.Budget != ""
 	today := agendaDay(page, now)
 	previous := ""
 	// "Up next" is the first event that hasn't started: the soonest-first page
 	// that starts the search (a restored Back render starts there too), with
 	// a known date on or after the city's day and a start instant still ahead.
 	lead := -1
-	if ascending && page.Filters.Page == 0 {
+	if ascending && !budget && page.Filters.Page == 0 {
 		for i, event := range events {
 			if upcoming(event.Start, today) && (event.Start.DateTime == nil || event.Start.DateTime.After(now)) {
 				lead = i
@@ -63,7 +65,16 @@ func discoverRows(page SearchPage, now time.Time) []discoverRow {
 	}
 	for i, event := range events {
 		row := discoverRow{Event: event}
-		if dated {
+		if budget {
+			group := eventGroup{Key: "budget:" + page.Filters.Budget, Label: "Advertised from $" + page.Filters.Budget + " or less"}
+			if event.BudgetUnknown {
+				group = eventGroup{Key: "budget:unknown", Label: "USD price unknown"}
+			}
+			if group.Key != previous {
+				row.Group = &group
+				previous = group.Key
+			}
+		} else if dated {
 			group := groupFor(event.Start, today)
 			row.Kind, _, _ = strings.Cut(group.Key, ":")
 			if group.Key != previous {

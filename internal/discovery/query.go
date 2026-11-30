@@ -26,14 +26,16 @@ type ValidationError struct {
 func (e *ValidationError) Error() string { return e.Field + ": " + e.Message }
 
 type Cursor struct {
-	Date  string
-	Time  string
-	Name  string
-	ID    string
-	Total int
+	BudgetUnknown bool
+	Date          string
+	Time          string
+	Name          string
+	ID            string
+	Total         int
 }
 
 type Query struct {
+	Budget                                             string
 	CategoryID                                         string
 	City, Country, Keyword, GenreID, ArtistID, VenueID string
 	StartDate, EndDate                                 string
@@ -55,7 +57,7 @@ var queryParams = map[string]bool{
 	"city": true, "country": true, "keyword": true, "category_id": true, "genre_id": true,
 	"artist_id": true, "venue_id": true, "start_date": true,
 	"end_date": true, "limit": true, "cursor": true, "sort": true,
-	"area": true, "fold": true,
+	"area": true, "fold": true, "budget": true,
 }
 
 // QueryParam reports whether key is a supported discovery filter.
@@ -80,6 +82,12 @@ func ParseQuery(values url.Values, now time.Time) (Query, error) {
 	}
 	if q.Sort == "" {
 		q.Sort = "date_asc"
+	}
+	q.Budget = text("budget")
+	switch q.Budget {
+	case "", "25", "50", "100":
+	default:
+		return q, &ValidationError{"budget", "choose 25, 50, or 100 USD"}
 	}
 	if q.Sort != "date_asc" && q.Sort != "date_desc" && q.Sort != "name_asc" {
 		return q, &ValidationError{"sort", "use date_asc, date_desc, or name_asc"}
@@ -162,7 +170,7 @@ func ParseQuery(values url.Values, now time.Time) (Query, error) {
 			}
 			q.Page = cursor.Page
 		case 2:
-			c := Cursor{Date: cursor.Date, Time: cursor.Time, Name: cursor.Name, ID: cursor.ID, Total: cursor.Total}
+			c := Cursor{Date: cursor.Date, Time: cursor.Time, Name: cursor.Name, ID: cursor.ID, Total: cursor.Total, BudgetUnknown: cursor.BudgetUnknown}
 			if cursor.Page != 0 || !q.validCursor(c) {
 				return q, &ValidationError{"cursor", "invalid cursor or filters changed; start a new search"}
 			}
@@ -181,6 +189,9 @@ func (q Query) ValidCursor() bool {
 }
 
 func (q Query) validCursor(c Cursor) bool {
+	if c.BudgetUnknown && q.Budget == "" {
+		return false
+	}
 	if c.Total < 0 || (c.Total > 0 && c.Total <= q.Limit) {
 		return false
 	}
@@ -217,7 +228,7 @@ func (q Query) Values() url.Values {
 	for key, value := range map[string]string{
 		"city": q.City, "country": q.Country, "keyword": q.Keyword,
 		"genre_id": q.GenreID, "artist_id": q.ArtistID, "venue_id": q.VenueID,
-		"area": q.Area, "fold": q.Fold,
+		"area": q.Area, "fold": q.Fold, "budget": q.Budget,
 	} {
 		if value != "" {
 			values.Set(key, value)
@@ -261,14 +272,15 @@ func (q Query) upstream() url.Values {
 }
 
 type pageCursor struct {
-	Version int    `json:"v"`
-	Page    int    `json:"p,omitempty"`
-	Filters string `json:"f"`
-	Date    string `json:"d,omitempty"`
-	Time    string `json:"t,omitempty"`
-	Name    string `json:"n,omitempty"`
-	ID      string `json:"id,omitempty"`
-	Total   int    `json:"c,omitempty"`
+	BudgetUnknown bool   `json:"u,omitempty"`
+	Version       int    `json:"v"`
+	Page          int    `json:"p,omitempty"`
+	Filters       string `json:"f"`
+	Date          string `json:"d,omitempty"`
+	Time          string `json:"t,omitempty"`
+	Name          string `json:"n,omitempty"`
+	ID            string `json:"id,omitempty"`
+	Total         int    `json:"c,omitempty"`
 }
 
 func (q Query) fingerprint() string {
@@ -289,10 +301,12 @@ func (q Query) nextCursor() string {
 
 func (q Query) NextCursor(c Cursor) string {
 	fp := q.fingerprint()
-	data, _ := json.Marshal(pageCursor{Version: 2, Filters: fp, Date: c.Date, Time: c.Time, Name: c.Name, ID: c.ID, Total: c.Total})
+	p := pageCursor{Version: 2, Filters: fp, Date: c.Date, Time: c.Time, Name: c.Name, ID: c.ID, Total: c.Total, BudgetUnknown: c.BudgetUnknown}
+	data, _ := json.Marshal(p)
 	encoded := base64.RawURLEncoding.EncodeToString(data)
 	if len(encoded) > 512 {
-		data, _ = json.Marshal(pageCursor{Version: 2, Filters: fp, Date: c.Date, Time: c.Time, ID: c.ID, Total: c.Total})
+		p.Name = ""
+		data, _ = json.Marshal(p)
 		encoded = base64.RawURLEncoding.EncodeToString(data)
 	}
 	return encoded
@@ -301,6 +315,7 @@ func (q Query) NextCursor(c Cursor) string {
 // CollectionScope collects broadly once, then filters locally. A city search
 // never stores a user's keyword or their private participation/preferences.
 func (q Query) CollectionScope() Query {
+	q.Budget = ""
 	// A metro is collected as its member cities (MemberQueries), and folding
 	// changes only how stored results are listed.
 	q.Keyword, q.CategoryID, q.GenreID, q.Sort, q.Area, q.Fold = "", "", "", "date_asc", "", ""

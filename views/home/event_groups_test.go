@@ -200,3 +200,13 @@ func TestCardsQuoteTheirNewestRecommendation(t *testing.T) {
 		t.Fatal("a reason-less recommendation produced an empty quote")
 	}
 }
+func TestBudgetCardUsesQualifyingCurrency(t *testing.T) {
+	cad, usd := "75", "20"
+	ranges := []models.PriceRange{{Currency: "CAD", Min: &cad}, {Currency: "USD", Min: &usd}}
+	if got := cardPrice(ranges, true); got != "From USD 20" {
+		t.Fatal(got)
+	}
+	if got := cardPrice(ranges[:1], true); got != "USD price unknown" {
+		t.Fatal(got)
+	}
+}

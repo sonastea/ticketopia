@@ -7,6 +7,7 @@ import (
 
 // Event is a client-independent view of one occurrence, never a title-based group.
 type Event struct {
+	BudgetUnknown   bool             `json:"budget_unknown,omitempty"`
 	ID              string           `json:"id"`
 	Name            string           `json:"name"`
 	Source          Source           `json:"source"`

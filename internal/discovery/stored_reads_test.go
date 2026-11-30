@@ -162,3 +162,11 @@ func TestStoredReadsDropReadsOlderThanRefresh(t *testing.T) {
 		t.Fatalf("remembered %d reads, bound is %d", len(c.entries), storedReadEntries)
 	}
 }
+func TestStoredReadKeyIncludesBudgetGroup(t *testing.T) {
+	q := Query{Budget: "50", Cursor: &Cursor{ID: "ticketmaster:boundary"}}
+	priced := storedReadKey(q)
+	q.Cursor.BudgetUnknown = true
+	if priced == storedReadKey(q) {
+		t.Fatal("priced and unknown budget pages share a cache key")
+	}
+}

@@ -96,6 +96,7 @@ func (r *SavedRepository) Save(ctx context.Context, owner string, detail models.
 func prepareSnapshot(detail models.EventDetail) ([]any, []byte, error) {
 	e := detail.Item
 	e.Meta = nil
+	e.BudgetUnknown = false
 	if err := validateEvent(e); err != nil {
 		return nil, nil, err
 	}

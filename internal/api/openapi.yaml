@@ -386,6 +386,10 @@ paths:
           in: query
           description: 'run lists each run (listings with the same name at the same first venue within the dates, such as a theatre run or timed entry slots) once, as its earliest listing with a run summary. total then counts runs.'
           schema: {type: string, enum: [run]}
+        - name: budget
+          in: query
+          description: 'Stored catalog only. Rank advertised USD minima at or below this cap first, followed by unknown USD minima. Exclude known over-budget listings. Folded runs compare the listed performance.'
+          schema: {type: string, enum: ['25', '50', '100']}
       responses:
         '200':
           description: Events and source freshness. Empty results are cached too.
@@ -4202,6 +4206,7 @@ components:
         public_sale: {$ref: '#/components/schemas/PublicSale'}
         presales: {type: array, items: {$ref: '#/components/schemas/Presale'}}
         price_ranges: {type: [array, 'null'], items: {$ref: '#/components/schemas/PriceRange'}, description: 'Null means no advertised prices, not free admission.'}
+        budget_unknown: {type: boolean, description: 'Present and true for results without a comparable advertised USD minimum in a budget search.'}
         images: {type: array, items: {$ref: '#/components/schemas/Image'}}
         artists: {type: array, items: {$ref: '#/components/schemas/Artist'}, description: 'Provider attractions, including performers or teams. The field name is retained for compatibility; events without attractions return an empty array.'}
         venues: {type: array, items: {$ref: '#/components/schemas/Venue'}}

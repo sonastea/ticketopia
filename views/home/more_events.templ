@@ -24,14 +24,18 @@ templ MoreEventsList(page SearchPage) {
 templ DiscoverRows(page SearchPage) {
 	for _, row := range discoverRows(page, layouts.Now(ctx)) {
 		if row.Group != nil {
-			<li class="event-group" aria-hidden="true" data-event-group={ row.Group.Key }>
-				<span class="event-group-label">{ row.Group.Label }</span>
+			<li class="event-group" aria-hidden={ fmt.Sprint(page.Filters.Budget == "") } data-event-group={ row.Group.Key }>
+				if page.Filters.Budget != "" {
+					<h3 class="event-group-label">{ row.Group.Label }</h3>
+				} else {
+					<span class="event-group-label">{ row.Group.Label }</span>
+				}
 				if row.Group.Range != "" {
 					<span class="event-group-range">{ row.Group.Range }</span>
 				}
 			</li>
 		}
-		@EventRow(row.Event, page.ReturnURL, page.SelectedID, page.Saves, page.ActionReturnURL, page.Interests, nil, page.Activity, true, rowMode{Lead: row.Lead, Kind: row.Kind, Countdown: row.Countdown})
+		@EventRow(row.Event, page.ReturnURL, page.SelectedID, page.Saves, page.ActionReturnURL, page.Interests, nil, page.Activity, true, rowMode{Lead: row.Lead, Kind: row.Kind, Countdown: row.Countdown, Budget: page.Filters.Budget != ""})
 	}
 }
 
@@ -77,14 +81,14 @@ templ EventRow(event models.Event, returnURL string, selectedID string, saves Sa
 					<span class="viewing-label" aria-hidden="true">@layouts.Icon("viewing")<span>Viewing</span></span>
 				}
 			</p>
-			<h3 style={ transitionStyle("title", event.ID) }><a href={ overviewURL } class="event-link" data-event-link data-id={ event.ID } aria-current={ selected }>{ event.Name }</a></h3>
+			{{ from := cardPrice(event.PriceRanges, mode.Budget) }}
+			<h3 style={ transitionStyle("title", event.ID) }><a href={ overviewURL } class="event-link" data-event-link data-id={ event.ID } aria-current={ selected } if mode.Budget { aria-description={ from } }>{ event.Name }</a></h3>
 			<p class="event-venue">{ venueLabel(event) }</p>
 			if run := runLabel(event.Run); run != "" {
 				<p class="event-run">{ run }</p>
 			}
 			// The lowest known price leads the facts, in ink; an unknown price
 			// keeps its explicit label.
-			{{ from := fromPriceLabel(event.PriceRanges) }}
 			{{ stale := event.Meta != nil && event.Meta.Stale }}
 			<div class="event-metadata" role="group" aria-label="Price and sale status">
 				if !saleWithdrawn(event.Status) {

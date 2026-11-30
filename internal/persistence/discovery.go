@@ -220,6 +220,13 @@ func searchWhere(q discovery.Query, place bool) (string, []any) {
 
 func discoverCountQuery(q discovery.Query) (string, []any) {
 	from, args := searchFrom(q)
+	if q.Budget != "" {
+		if q.Fold == discovery.FoldRun {
+			// Compare only the representative that will actually be displayed.
+			return `SELECT COUNT(*) FROM (SELECT s.min_usd,ROW_NUMBER() OVER (PARTITION BY ` + runName + `,` + runVenue + ` ORDER BY e.local_date,COALESCE(e.local_time,''),e.event_id) rn` + from + `) r WHERE rn=1 AND (min_usd IS NULL OR min_usd<=CAST(? AS DECIMAL(3,0)))`, append(args, q.Budget)
+		}
+		return `SELECT COUNT(*)` + from + ` AND (s.min_usd IS NULL OR s.min_usd<=CAST(? AS DECIMAL(3,0)))`, append(args, q.Budget)
+	}
 	if q.Fold == discovery.FoldRun {
 		return `SELECT COUNT(DISTINCT ` + runName + `,` + runVenue + `)` + from, args
 	}
@@ -261,11 +268,30 @@ func discoverPageQuery(q discovery.Query, cursor *discovery.Cursor) (string, []a
 	from, args := searchFrom(q)
 	order := discoverOrder(q, "e")
 	after, afterArgs := discoverAfter(q, cursor, "e")
+	project, result := "", ""
+	outerOrder := order
+	if q.Budget != "" {
+		project, result = ",s.min_usd IS NULL AS budget_unknown", ",e.budget_unknown"
+		after, afterArgs = budgetAfter(q, cursor, "s", after, afterArgs)
+		order = "budget_unknown," + order
+		outerOrder = "e.budget_unknown," + outerOrder
+	}
 	from += after
 	args = append(args, afterArgs...)
 	// The derived table's ORDER BY only selects the page; join strategies such as
 	// batched key access may return it in another order, so order the outer rows.
-	return `SELECT s.snapshot,s.data_as_of,EXISTS(SELECT 1 FROM event_detail_tasks d WHERE d.event_id=e.event_id) FROM (SELECT e.event_id,e.local_date,e.local_time,e.name` + from + ` ORDER BY ` + order + ` LIMIT ?) e STRAIGHT_JOIN event_snapshots s ON s.event_id=e.event_id ORDER BY ` + order, append(args, q.Limit+1)
+	return `SELECT s.snapshot,s.data_as_of,EXISTS(SELECT 1 FROM event_detail_tasks d WHERE d.event_id=e.event_id)` + result + ` FROM (SELECT e.event_id,e.local_date,e.local_time,e.name` + project + from + ` ORDER BY ` + order + ` LIMIT ?) e STRAIGHT_JOIN event_snapshots s ON s.event_id=e.event_id ORDER BY ` + outerOrder, append(args, q.Limit+1)
+}
+
+// A known-price cursor may advance into the unknown group regardless of date;
+// once there, only the ordinary keyset within that group can advance.
+func budgetAfter(q discovery.Query, cursor *discovery.Cursor, alias, after string, args []any) (string, []any) {
+	col := alias + ".min_usd"
+	unknown := col + " IS NULL"
+	if cursor != nil && cursor.BudgetUnknown {
+		return " AND " + unknown + after, args
+	}
+	return " AND (" + unknown + " OR (" + col + "<=CAST(? AS DECIMAL(3,0))" + after + "))", append([]any{q.Budget}, args...)
 }
 
 // discoverRunPageQuery pages over runs: listings with the same name at the
@@ -275,7 +301,13 @@ func discoverPageQuery(q discovery.Query, cursor *discovery.Cursor) (string, []a
 func discoverRunPageQuery(q discovery.Query, cursor *discovery.Cursor) (string, []any) {
 	from, args := searchFrom(q)
 	// day_rn marks each run's first listing on a date, so run_days counts dates.
-	listings := `SELECT e.event_id,e.local_date,e.local_time,e.name,e.status,` + runName + ` AS run_name,` + runVenue + ` AS run_venue,` + runClock + ` AS run_clock,
+	price, bucket, result := "", "", ""
+	order, outerOrder := discoverOrder(q, "x"), discoverOrder(q, "e")
+	if q.Budget != "" {
+		price, bucket, result = "s.min_usd,", ",x.min_usd IS NULL AS budget_unknown", ",e.budget_unknown"
+		order, outerOrder = "budget_unknown,"+order, "e.budget_unknown,"+outerOrder
+	}
+	listings := `SELECT e.event_id,e.local_date,e.local_time,e.name,e.status,` + price + runName + ` AS run_name,` + runVenue + ` AS run_venue,` + runClock + ` AS run_clock,
  ROW_NUMBER() OVER (PARTITION BY ` + runName + `,` + runVenue + `,e.local_date ORDER BY COALESCE(e.local_time,''),e.event_id) AS day_rn` + from
 	runs := `SELECT r.*,ROW_NUMBER() OVER (PARTITION BY r.run_name,r.run_venue ORDER BY r.local_date,COALESCE(r.local_time,''),r.event_id) AS rn,
  COUNT(*) OVER g AS run_count,SUM(r.day_rn=1) OVER g AS run_days,MAX(r.local_date) OVER g AS run_last,
@@ -283,12 +315,15 @@ func discoverRunPageQuery(q discovery.Query, cursor *discovery.Cursor) (string, 
  SUM(BINARY r.status IN ('cancelled','canceled','postponed','rescheduled')) OVER g AS run_changed
  FROM (` + listings + `) r WINDOW g AS (PARTITION BY r.run_name,r.run_venue)`
 	after, afterArgs := discoverAfter(q, cursor, "x")
+	if q.Budget != "" {
+		after, afterArgs = budgetAfter(q, cursor, "x", after, afterArgs)
+	}
 	args = append(args, afterArgs...)
-	page := `SELECT x.event_id,x.local_date,x.local_time,x.name,x.status,x.run_count,x.run_days,x.run_last,x.run_first_time,x.run_last_time,x.run_changed
- FROM (` + runs + `) x WHERE x.rn=1` + after + ` ORDER BY ` + discoverOrder(q, "x") + ` LIMIT ?`
+	page := `SELECT x.event_id,x.local_date,x.local_time,x.name,x.status,x.run_count,x.run_days,x.run_last,x.run_first_time,x.run_last_time,x.run_changed` + bucket + `
+ FROM (` + runs + `) x WHERE x.rn=1` + after + ` ORDER BY ` + order + ` LIMIT ?`
 	return `SELECT s.snapshot,s.data_as_of,EXISTS(SELECT 1 FROM event_detail_tasks d WHERE d.event_id=e.event_id),
- e.status,e.run_count,e.run_days,e.run_last,e.run_first_time,e.run_last_time,e.run_changed
- FROM (` + page + `) e STRAIGHT_JOIN event_snapshots s ON s.event_id=e.event_id ORDER BY ` + discoverOrder(q, "e"), append(args, q.Limit+1)
+ e.status,e.run_count,e.run_days,e.run_last,e.run_first_time,e.run_last_time,e.run_changed` + result + `
+ FROM (` + page + `) e STRAIGHT_JOIN event_snapshots s ON s.event_id=e.event_id ORDER BY ` + outerOrder, append(args, q.Limit+1)
 }
 
 // runSummary is a folded row's Run, or nil for a run of one listing.
@@ -403,11 +438,14 @@ func (r *DiscoveryRepository) searchAt(ctx context.Context, q discovery.Query, f
 			last                string
 			first, lastTime     sql.NullString
 		}
+		fields := []any{&data, &at, &unconfirmed}
 		if q.Fold == discovery.FoldRun {
-			err = rows.Scan(&data, &at, &unconfirmed, &run.status, &run.count, &run.days, &run.last, &run.first, &run.lastTime, &run.change)
-		} else {
-			err = rows.Scan(&data, &at, &unconfirmed)
+			fields = append(fields, &run.status, &run.count, &run.days, &run.last, &run.first, &run.lastTime, &run.change)
 		}
+		if q.Budget != "" {
+			fields = append(fields, &event.BudgetUnknown)
+		}
+		err = rows.Scan(fields...)
 		if err != nil {
 			break
 		}
@@ -473,7 +511,7 @@ func (r *DiscoveryRepository) searchAt(ctx context.Context, q discovery.Query, f
 		if last.Start.LocalTime != nil {
 			clock = *last.Start.LocalTime
 		}
-		cursor := q.NextCursor(discovery.Cursor{Date: date, Time: clock, Name: last.Name, ID: last.ID, Total: read.List.Total})
+		cursor := q.NextCursor(discovery.Cursor{Date: date, Time: clock, Name: last.Name, ID: last.ID, Total: read.List.Total, BudgetUnknown: last.BudgetUnknown})
 		read.List.NextCursor = &cursor
 	}
 	read.List.Limited = read.List.Meta.Coverage.Status == "partial"

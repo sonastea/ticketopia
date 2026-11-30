@@ -48,11 +48,8 @@ func TestMariaDBCollectionKnownEventsUpgrade(t *testing.T) {
 		items[i] = benchmarkEvent(i)
 	}
 	legacyOnly, unrelated, partial := sampleEvent("old-interrupted"), sampleEvent("other-task"), sampleEvent("new-partial")
-	r := &DiscoveryRepository{db: db, timeout: f.migration.QueryTimeout}
 	for _, e := range append(slices.Clone(items), legacyOnly, unrelated) {
-		if err := r.Observe(ctx, models.EventDetail{Item: e, Meta: models.Freshness{DataAsOf: benchmarkAt}}); err != nil {
-			t.Fatal(err)
-		}
+		seedPreBudgetSnapshot(t, db, models.EventDetail{Item: e, Meta: models.Freshness{DataAsOf: benchmarkAt}})
 	}
 	execSQL(t, db, `INSERT INTO collection_runs (run_id,task_id,started_at,status)
  SELECT CONCAT('bench-',seq),?,TIMESTAMPADD(HOUR,-seq,?), 'complete' FROM seq_1_to_1000`, task.ID, benchmarkAt)

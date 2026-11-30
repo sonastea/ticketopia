@@ -135,6 +135,9 @@ func (s *Service) events(ctx context.Context, q Query) (models.EventList, error)
 		return s.storedEvents(ctx, validated)
 	}
 	validated.Page = q.Page
+	if validated.Budget != "" {
+		return models.EventList{}, &ValidationError{"budget", "budget filtering requires the stored catalog"}
+	}
 	q = validated
 	// Areas and runs need the stored catalog. Without it they change nothing,
 	// so they share the plain search's provider page; cursors still bind them.

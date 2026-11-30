@@ -4,6 +4,11 @@
 
 ## Unreleased
 
+### 2026-11-30 — Advertised ticket budgets
+
+- [Discover](../discovery.md) lists advertised USD matches first and retains
+  unknown prices below. Schema v33 projects the minimum when storing snapshots.
+
 ### 2026-11-27 — Los Angeles area membership from a venue audit
 
 - A Ticketmaster radius venue audit (1,326 venues) grew the Los Angeles area from
@@ -88,19 +93,3 @@
   Happening Now shows a Live / Reconnecting signal that follows the stream. The
   lead quotes its newest public recommendation's reason.
   See [indexed event rows](../../DESIGN.md#indexed-event-rows).
-
-### 2026-11-20 — Depth layer across Discover and the event page
-
-- Discover's result cards (Saved, Interests and Radar stay flat), the preview
-  panel, the event identity card, and Community and Happening Now cards are raised
-  (soft plum-tinted elevation, a corner glow, a 2px hover lift with motion allowed).
-  Tickets and the current date chip take the brand gradient.
-- Quieter controls (list rows when lit, command/filter bars, chips, Save and plans,
-  section tabs) get a hairline ring and soft shadow. CSS only; no behaviour change.
-- Pressing an event title (iOS Safari touch-down included) no longer paints a box
-  behind the text; its row or card takes the press wash and the title darkens.
-  See the [depth layer](../../DESIGN.md) and the [community entry](event-communities.md).
-- Chromium journeys pass with zero axe violations: recommendations, discussions,
-  responsive, moderation, saved, interests and action feedback. Conversation
-  ergonomics passes apart from an intermittent view-transition abort that also
-  occurs on unchanged code. WebKit: action feedback, sign-in, drill-down pass.

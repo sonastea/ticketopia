@@ -155,7 +155,11 @@ templ SearchControls(page SearchPage) {
 		@collapsible.Native(collapsible.Props{ID: "filters", Class: "filter-disclosure", DefaultOpen: page.Error != ""}) {
 			@collapsible.Summary() {
 				@layouts.Icon("filters")
-				<span>Filters</span><span class="filter-summary">{ categoryFilterLabel(page) }<span aria-hidden="true">{ " · " }</span>{ dateRangeLabel(page.Filters) }</span>@layouts.Icon("chevron")
+				<span>Filters</span><span class="filter-summary">{ categoryFilterLabel(page) }<span aria-hidden="true">{ " · " }</span>{ dateRangeLabel(page.Filters) }
+					if page.Areas && page.Filters.Budget != "" {
+						{ " · $" + page.Filters.Budget + " budget" }
+					}
+				</span>@layouts.Icon("chevron")
 			}
 			// An open, in-flow dialog: these fields show inline (and submit with the
 			// form) everywhere. On compact screens app.js opens it as a modal sheet,
@@ -179,6 +183,17 @@ templ SearchControls(page SearchPage) {
 						@label.Label(label.Props{For: "end-date", Class: "field"}) {
 							Through
 							@input.Input(input.Props{ID: "end-date", Name: "end_date", Type: "date", Value: page.Filters.EndDate, Required: true})
+						}
+						if page.Areas {
+							@label.Label(label.Props{For: "budget", Class: "field field-wide"}) {
+								Ticket budget (USD)
+								@selectcomp.Native(selectcomp.NativeProps{ID: "budget", Name: "budget"}) {
+									<option value="" selected?={ page.Filters.Budget == "" }>Any price</option>
+									for _, amount := range []string{"25", "50", "100"} {
+										<option value={ amount } selected?={ page.Filters.Budget == amount }>{ "$" + amount }</option>
+									}
+								}
+							}
 						}
 						@label.Label(label.Props{For: "sort", Class: "field field-wide"}) {
 							Sort events

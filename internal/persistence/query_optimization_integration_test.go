@@ -53,10 +53,7 @@ func TestMariaDBQueryIndexMigration(t *testing.T) {
 						t.Fatal(name, got)
 					}
 				}
-				r := &DiscoveryRepository{db: db, timeout: f.migration.QueryTimeout}
-				if err := r.Observe(t.Context(), models.EventDetail{Item: benchmarkEvent(0), Meta: models.Freshness{DataAsOf: benchmarkAt}}); err != nil {
-					t.Fatal(err)
-				}
+				seedPreBudgetSnapshot(t, db, models.EventDetail{Item: benchmarkEvent(0), Meta: models.Freshness{DataAsOf: benchmarkAt}})
 				(queryFixture{db: db, volume: 1}).seedCommunity(t)
 				q := benchmarkDiscoverQuery()
 				execSQL(t, db, `INSERT INTO discovery_scopes (scope_id,city,country,start_date,end_date,artist_id,venue_id,last_success,data_as_of,status) VALUES (?,?,?,?,?,'','',?,?,'complete')`, q.ScopeID(), q.City, q.Country, q.StartDate, q.EndDate, benchmarkAt, benchmarkAt)

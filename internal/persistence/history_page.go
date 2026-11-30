@@ -222,9 +222,9 @@ func upsertSnapshotsTx(ctx context.Context, tx *sql.Tx, meta models.Freshness, p
 	}
 	snapshots := [][]any{}
 	for _, e := range sorted {
-		snapshots = append(snapshots, []any{e.ID, string(e.data), at})
+		snapshots = append(snapshots, []any{e.ID, string(e.data), at, models.MinimumUSD(e.PriceRanges)})
 	}
-	if err := insertRowsTx(ctx, tx, `INSERT INTO event_snapshots (event_id,snapshot,data_as_of) VALUES `, ` ON DUPLICATE KEY UPDATE snapshot=IF(VALUES(data_as_of)>data_as_of,VALUES(snapshot),snapshot), data_as_of=GREATEST(data_as_of,VALUES(data_as_of))`, snapshots); err != nil {
+	if err := insertRowsTx(ctx, tx, `INSERT INTO event_snapshots (event_id,snapshot,data_as_of,min_usd) VALUES `, ` ON DUPLICATE KEY UPDATE snapshot=IF(VALUES(data_as_of)>data_as_of,VALUES(snapshot),snapshot), min_usd=IF(VALUES(data_as_of)>data_as_of,VALUES(min_usd),min_usd), data_as_of=GREATEST(data_as_of,VALUES(data_as_of))`, snapshots); err != nil {
 		return nil, err
 	}
 	return ids, nil

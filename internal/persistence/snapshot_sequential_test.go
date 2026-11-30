@@ -8,11 +8,32 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/sonastea/ticketopia/internal/history"
 	"github.com/sonastea/ticketopia/internal/models"
 )
+
+// Seed pre-v33 upgrade fixtures through their historical snapshot contract.
+func seedPreBudgetSnapshot(t *testing.T, db *sql.DB, detail models.EventDetail) {
+	t.Helper()
+	args, data, err := prepareSnapshot(detail)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := db.BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if err := sequentialSnapshotTx(t.Context(), tx, detail, args, data); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+}
 
 // sequentialSnapshotTx is the per-statement snapshot writer that preceded the
 // set-based one. Tests keep it as an independent reference for equivalence.

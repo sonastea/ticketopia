@@ -43,15 +43,18 @@ func TestMariaDBSchema26QueryIndexesUpgrade(t *testing.T) {
 	if err := migrateFS(t.Context(), f.migration, previous); err != nil {
 		t.Fatal(err)
 	}
-	r := &DiscoveryRepository{db: db, timeout: f.migration.QueryTimeout}
 	e := benchmarkEvent(0)
-	if err := r.Observe(t.Context(), models.EventDetail{Item: e, Meta: models.Freshness{DataAsOf: benchmarkAt}}); err != nil {
-		t.Fatal(err)
-	}
+	minimum, secondary := "49.99", "75"
+	e.PriceRanges = []models.PriceRange{{Currency: "USD", Min: &secondary}, {Currency: "USD", Min: &minimum}}
+	seedPreBudgetSnapshot(t, db, models.EventDetail{Item: e, Meta: models.Freshness{DataAsOf: benchmarkAt}})
 	execSQL(t, db, `INSERT INTO event_observations (event_id,observed_at,snapshot,changes) SELECT event_id,TIMESTAMPADD(HOUR,1,observed_at),snapshot,'["name"]' FROM event_observations WHERE event_id=?`, e.ID)
 	execSQL(t, db, `INSERT INTO event_observations (event_id,observed_at,snapshot,changes) SELECT event_id,TIMESTAMPADD(HOUR,2,observed_at),snapshot,'[]' FROM event_observations WHERE event_id=? ORDER BY observed_at LIMIT 1`, e.ID)
 
 	f.migrate(t) // through schema 26, with runtime grants
+	var matches bool
+	if err := db.QueryRowContext(t.Context(), `SELECT min_usd=49.99 FROM event_snapshots WHERE event_id=?`, e.ID).Scan(&matches); err != nil || !matches {
+		t.Fatalf("existing snapshot minimum not backfilled: %v", err)
+	}
 	if err := f.open(t).Ready(t.Context()); err != nil {
 		t.Fatal(err)
 	}
