@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 2026-11-29 — Private reports and saved reactions
+
+- Moderators can open and decide only reported picks. Reporting an open link
+  leaves it available for the first friend to react.
+- “Saved it” records the bookmark and reaction together. A rejected claim
+  leaves the account’s saved events unchanged. See [pick swaps](../picks.md).
+
 ### 2026-11-28 — Pick swaps
 
 - **Pick for a friend** on an event sends one show with a sentence about why

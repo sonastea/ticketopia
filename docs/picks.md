@@ -21,7 +21,8 @@ no free-text reply, and nothing is public.
 4. The **first other account to react** becomes the recipient, in one locked
    update, so two people can't both claim it. From then on only the sender
    and the recipient can open the pick; the link answers "This pick isn't
-   available" to anyone else. Reporting from the link claims it the same way.
+   available" to anyone else. Reporting from the link preserves the reason
+   for moderation and leaves the pick unclaimed.
 5. The recipient can send **one pick back** in the same thread (`reply_to`),
    choosing from their saved upcoming shows or any event's **Pick for a
    friend**. A pick back needs no link: it goes to the original sender. The

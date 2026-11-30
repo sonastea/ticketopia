@@ -249,8 +249,11 @@ func TestMariaDBPickSwaps(t *testing.T) {
 	if err != nil || !created2 || report.Kind != moderation.SubjectPick || report.PickID != rude.Pick.ID {
 		t.Fatalf("report: %+v %v", report, err)
 	}
-	if _, err := svc.Open(ctx, alex.ID, rude.LinkURL); !errors.Is(err, picks.ErrNotFound) {
-		t.Fatalf("reporting claims the link: %v", err)
+	if _, err := svc.Get(ctx, sam.ID, rude.Pick.ID); !errors.Is(err, picks.ErrNotFound) {
+		t.Fatalf("reporting granted thread access: %v", err)
+	}
+	if pick, err := svc.React(ctx, alex.ID, rude.Pick.ID, rude.LinkURL, picks.ReactionNotForMe); err != nil || pick.Role != picks.RoleRecipient {
+		t.Fatalf("first reaction after report did not claim pick: %v", err)
 	}
 	queue, err := m.Queue(ctx, mod.ID, url.Values{})
 	if err != nil || len(queue.Items) != 1 || queue.Items[0].Kind != moderation.SubjectPick || queue.Items[0].Pick.Reason != "Something unkind" || queue.Items[0].PendingReports != 1 {
@@ -271,7 +274,7 @@ func TestMariaDBPickSwaps(t *testing.T) {
 	if err != nil || outcome.Kind != moderation.SubjectPick || !outcome.CanAppeal {
 		t.Fatalf("hide: %+v %v", outcome, err)
 	}
-	if seen, err := svc.Get(ctx, sam.ID, rude.Pick.ID); err != nil || seen.Pick.Reason != "" || seen.Pick.Withheld != picks.StatusHidden {
+	if seen, err := svc.Get(ctx, alex.ID, rude.Pick.ID); err != nil || seen.Pick.Reason != "" || seen.Pick.Withheld != picks.StatusHidden {
 		t.Fatalf("hidden for the recipient: %+v %v", seen.Pick, err)
 	}
 	reports, err := m.Reports(ctx, sam.ID, url.Values{})

@@ -131,8 +131,8 @@ func (r *ModerationRepository) pickQueue(ctx context.Context, who string, q mode
 
 // ReportPick stores one immutable report per reporter and pick, with the
 // reason as reported. The reporter must be the pick's recipient, or hold its
-// open, unclaimed link, which makes them its recipient so nobody else can
-// claim it. The sender can't report their own pick, and a hidden pick can't
+// open, unclaimed link. Only reacting claims a link.
+// The sender can't report their own pick, and a hidden pick can't
 // be reported again.
 func (r *ModerationRepository) ReportPick(ctx context.Context, who, pick string, linkHash []byte, reason, text string) (moderation.Report, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.timeout)
@@ -153,11 +153,11 @@ func (r *ModerationRepository) ReportPick(ctx context.Context, who, pick string,
 	if err != nil {
 		return moderation.Report{}, false, safeError("report write", err)
 	}
-	claim := recipient == "" && linkHash != nil && string(hash) == string(linkHash) && !revoked && !expired
+	holdsOpenLink := recipient == "" && linkHash != nil && string(hash) == string(linkHash) && !revoked && !expired
 	if sender == who {
 		return moderation.Report{}, false, &accounts.ValidationError{Field: "pick_id", Message: "withdraw your own pick instead"}
 	}
-	if recipient != who && !claim {
+	if recipient != who && !holdsOpenLink {
 		return moderation.Report{}, false, moderation.ErrNotFound
 	}
 	previous, err := scanReport(tx.QueryRowContext(ctx, `SELECT `+pickReportColumns+pickReportJoin+` WHERE r.reporter_id=? AND r.pick_id=?`, who, pick))
@@ -169,11 +169,6 @@ func (r *ModerationRepository) ReportPick(ctx context.Context, who, pick string,
 	}
 	if hidden {
 		return moderation.Report{}, false, moderation.ErrNotFound
-	}
-	if claim {
-		if _, err = tx.ExecContext(ctx, `UPDATE picks SET recipient_id=? WHERE pick_id=? AND recipient_id IS NULL`, who, pick); err != nil {
-			return moderation.Report{}, false, safeError("report write", err)
-		}
 	}
 	id := accounts.ID()
 	if _, err = tx.ExecContext(ctx, `INSERT INTO moderation_reports (report_id,pick_id,reporter_id,reason,context,reported_body) VALUES (?,?,?,?,?,?)`, id, pick, who, reason, text, body); err != nil {
