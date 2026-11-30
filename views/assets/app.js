@@ -996,12 +996,26 @@
   }
 
   for (const name of ['htmx:responseError', 'htmx:sendError', 'htmx:timeout']) {
-    document.body.addEventListener(name, () => {
+    document.body.addEventListener(name, event => {
+      if (event.target.matches('[data-sale-timing]')) {
+        event.target.querySelector('[data-sale-result]').textContent = 'Sale timing could not be loaded. Reopen to retry, or view the venue page.';
+        return;
+      }
+      if (!event.target.closest('#pagination')) return;
       const message = document.getElementById('load-error');
       if (message) message.textContent = 'More events could not be loaded. Please try again shortly.';
     });
   }
-  document.body.addEventListener('htmx:beforeRequest', () => {
+  document.body.addEventListener('htmx:beforeRequest', event => {
+    if (event.target.matches('[data-sale-timing]')) {
+      if (!event.target.open || event.target.querySelector('[data-venue-sale-summary]')) {
+        event.preventDefault();
+      } else {
+        event.target.querySelector('[data-sale-result]').textContent = 'Loading sale timing…';
+      }
+      return;
+    }
+    if (!event.target.closest('#pagination')) return;
     const message = document.getElementById('load-error');
     if (message) message.textContent = '';
   });

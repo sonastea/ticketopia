@@ -290,6 +290,10 @@ templ EventSectionContent(page EventPage) {
 						</a>
 					}
 				}
+				if timing := eventSaleTiming(page.Detail.Item); timing != "" && !page.Detail.Meta.Stale {
+					<h3>Public ticket sale</h3>
+					<p>{ timing }</p>
+				}
 				if len(page.Detail.Dates) > 1 {
 					<h3>All dates</h3>
 					@EventDates(page)
@@ -309,6 +313,11 @@ templ EventSectionContent(page EventPage) {
 					}
 					if page.StoredVenue {
 						<a href={ templ.URL(VenueURL(page.Detail.Item.Venues[0].ID)) } class="text-link venue-profile-link">What plays here and typical prices</a>
+						<details class="account-more" data-sale-timing hx-get={ VenueURL(page.Detail.Item.Venues[0].ID)+"/sale-timing" } hx-trigger="toggle" hx-target="find [data-sale-result]" hx-swap="innerHTML">
+							<summary>How far ahead do tickets go on sale here?</summary>
+							<div data-sale-result aria-live="polite"></div>
+							<a href={ templ.URL(VenueURL(page.Detail.Item.Venues[0].ID)+"#venue-sales") } class="text-link venue-profile-link">View this venue’s public sale timing</a>
+						</details>
 					}
 				}
 				if page.Detail.Item.PleaseNote != "" {

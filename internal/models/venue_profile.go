@@ -12,9 +12,17 @@ type VenueProfile struct {
 	Upcoming     []VenueShow `json:"upcoming"`
 	UpcomingMore bool        `json:"upcoming_more"`
 	// Genres and Prices summarize listings from the past year and upcoming.
-	Genres VenueGenreMix `json:"genres"`
-	Prices VenuePrices   `json:"prices"`
+	Genres   VenueGenreMix `json:"genres"`
+	Prices   VenuePrices   `json:"prices"`
+	SaleLead VenueSaleLead `json:"sale_lead"`
 }
+
+type VenueSaleLead struct {
+	Known      int      `json:"known"`
+	MedianDays *float64 `json:"median_days"`
+}
+
+const MinVenueSaleLeads = 5
 
 // VenueShow is one upcoming show: its earliest stored listing and how many
 // upcoming listings share its name at the venue.

@@ -34,6 +34,83 @@ const (
 	venueTime = `COALESCE(` + runClock + `,'99')`
 )
 
+// Both venue reads take the same bounded window before joining snapshot data.
+func venueSampleWindow(columns string) string {
+	return `SELECT e.event_id,e.local_date,e.start_utc,e.timezone,` + columns + venueDay + ` day` + venueListings + ` AND ` + venueDay + `>=? ORDER BY day DESC,e.event_id LIMIT ?`
+}
+
+type venueSaleDates struct {
+	instant    *time.Time
+	zone, sale *string
+}
+
+func (d venueSaleDates) appendLead(leads []int, localDate string) []int {
+	if d.sale == nil {
+		return leads
+	}
+	at, err := time.Parse(time.RFC3339Nano, *d.sale)
+	if err != nil {
+		return leads
+	}
+	start := models.EventStart{DateTime: d.instant, Timezone: d.zone}
+	if localDate != "" {
+		start.LocalDate = &localDate
+	}
+	if days, ok := discovery.SaleLeadDays(start, models.PublicSale{Start: &at}); ok {
+		return append(leads, days)
+	}
+	return leads
+}
+
+func summarizeSaleLeads(leads []int) models.VenueSaleLead {
+	out := models.VenueSaleLead{Known: len(leads)}
+	if n := len(leads); n >= models.MinVenueSaleLeads {
+		slices.Sort(leads)
+		median := float64(leads[(n-1)/2]+leads[n/2]) / 2
+		out.MedianDays = &median
+	}
+	return out
+}
+
+func countVenueDay(sample *models.VenueGenreMix, day string) bool {
+	if sample.Listings == venueListingCap {
+		sample.Capped = true
+		return false
+	}
+	sample.Listings++
+	if sample.To == nil {
+		sample.To = &day
+	}
+	sample.From = &day
+	return true
+}
+
+// VenueSaleTiming only reads dates. The event disclosure needs neither
+// upcoming shows nor price observations, genre counts, or account data.
+func (r *DiscoveryRepository) VenueSaleTiming(ctx context.Context, id, since string) (models.VenueGenreMix, models.VenueSaleLead, error) {
+	ctx, cancel := context.WithTimeout(ctx, r.timeout)
+	defer cancel()
+	var sample models.VenueGenreMix
+	var leads []int
+	err := queryRowsTx(ctx, r.db, `SELECT w.day,COALESCE(w.local_date,''),w.start_utc,w.timezone,s.public_sale_start
+ FROM (`+venueSampleWindow("")+`) w LEFT JOIN event_snapshots s ON s.event_id=w.event_id ORDER BY w.day DESC,w.event_id`,
+		[]any{id, models.UpsellType, since, venueListingCap + 1}, func(rows *sql.Rows) error {
+			var day, localDate string
+			var dates venueSaleDates
+			if err := rows.Scan(&day, &localDate, &dates.instant, &dates.zone, &dates.sale); err != nil {
+				return err
+			}
+			if countVenueDay(&sample, day) {
+				leads = dates.appendLead(leads, localDate)
+			}
+			return nil
+		})
+	if err != nil {
+		return sample, models.VenueSaleLead{}, safeError("venue sale timing", err)
+	}
+	return sample, summarizeSaleLeads(leads), nil
+}
+
 // VenueStored reports whether the venue has a stored record and at least one
 // stored listing, so its profile exists. A follow alone stores the record but
 // never a listing, so it never makes a venue's profile public.
@@ -133,25 +210,23 @@ func (r *DiscoveryRepository) VenueProfile(ctx context.Context, id string, now t
 	genres := map[string]*models.VenueGenre{}
 	order := []string{}
 	named := 0
-	err = queryRowsTx(ctx, tx, `SELECT w.day,COALESCE(w.local_date,''),w.classifications,JSON_EXTRACT(o.snapshot,'$.price_ranges') FROM (
- SELECT e.event_id,e.local_date,e.classifications,`+venueDay+` day`+venueListings+` AND `+venueDay+`>=? ORDER BY day DESC,e.event_id LIMIT ?) w
+	var leads []int
+	err = queryRowsTx(ctx, tx, `SELECT w.day,COALESCE(w.local_date,''),w.classifications,JSON_EXTRACT(o.snapshot,'$.price_ranges'),w.start_utc,w.timezone,s.public_sale_start FROM (
+ `+venueSampleWindow("e.classifications,")+`) w
+ LEFT JOIN event_snapshots s ON s.event_id=w.event_id
  LEFT JOIN event_history_state h ON h.event_id=w.event_id LEFT JOIN event_observations o ON o.event_id=h.event_id AND o.observed_at=h.first_seen
  ORDER BY w.day DESC,w.event_id`,
 		[]any{id, models.UpsellType, since, venueListingCap + 1}, func(rows *sql.Rows) error {
 			var day, localDate string
 			var classes, raw []byte
-			if err := rows.Scan(&day, &localDate, &classes, &raw); err != nil {
+			var dates venueSaleDates
+			if err := rows.Scan(&day, &localDate, &classes, &raw, &dates.instant, &dates.zone, &dates.sale); err != nil {
 				return err
 			}
-			if p.Genres.Listings == venueListingCap {
-				p.Genres.Capped = true
+			if !countVenueDay(&p.Genres, day) {
 				return nil
 			}
-			p.Genres.Listings++
-			if p.Genres.To == nil {
-				p.Genres.To = &day
-			}
-			p.Genres.From = &day
+			leads = dates.appendLead(leads, localDate)
 			if g := primaryGenre(classes); g != nil {
 				if genres[g.ID] == nil {
 					genres[g.ID], order = &models.VenueGenre{ID: g.ID, Name: g.Name}, append(order, g.ID)
@@ -171,6 +246,7 @@ func (r *DiscoveryRepository) VenueProfile(ctx context.Context, id string, now t
 	}
 	p.Genres.Items, p.Genres.Other = topGenres(genres, order, venueGenreItems)
 	p.Genres.Unknown = p.Genres.Listings - named
+	p.SaleLead = summarizeSaleLeads(leads)
 	return p, prices, nil
 }
 

@@ -1032,7 +1032,7 @@ func cardPrice(prices []models.PriceRange, budget bool) string {
 }
 
 func saleLabel(event models.Event) string {
-	if event.PublicSale.Start == nil {
+	if event.PublicSale.Start == nil || event.PublicSale.StartTBD {
 		return ""
 	}
 	date := event.PublicSale.Start.UTC()
@@ -1042,6 +1042,22 @@ func saleLabel(event models.Event) string {
 		}
 	}
 	return "Public sale: " + date.Format("Jan 2, 2006, 3:04 PM MST")
+}
+
+func eventSaleTiming(event models.Event) string {
+	days, ok := discovery.SaleLeadDays(event.Start, event.PublicSale)
+	if !ok || saleWithdrawn(event.Status) {
+		return ""
+	}
+	label := strings.TrimPrefix(saleLabel(event), "Public sale: ")
+	switch days {
+	case 0:
+		return label + " (event day)"
+	case 1:
+		return label + " (1 day before the event)"
+	default:
+		return fmt.Sprintf("%s (%d days before the event)", label, days)
+	}
 }
 
 // upcomingSaleLabel names a public sale that is still ahead, even when the

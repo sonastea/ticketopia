@@ -4,6 +4,11 @@
 
 ## Unreleased
 
+### 2026-11-30 — Venue public sale timing, contract v1.40.0
+
+- [Venue profiles](../venue-profiles.md) include `sale_lead.known` and a
+  nullable `sale_lead.median_days` over the same dated sample as `genres`.
+
 ### 2026-11-30 — Venue price comparison, contract v1.39.0
 
 - The venue profile response includes optional `prices.by_day` sample counts

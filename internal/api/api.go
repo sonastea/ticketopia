@@ -272,6 +272,7 @@ func (a *api) Routes() *echo.Echo {
 	e.GET("/", a.retrieveEventsHandler)
 	e.GET("/events/:event_id", a.eventPageHandler)
 	e.GET("/venues/:venue_id", a.venuePageHandler)
+	e.GET("/venues/:venue_id/sale-timing", a.venueSaleTimingHandler)
 	e.GET("/agents", a.agentGuidePage)
 	a.savedRoutes(e)
 	a.reminderRoutes(e)

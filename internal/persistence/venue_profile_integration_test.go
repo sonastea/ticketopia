@@ -37,6 +37,12 @@ func TestMariaDBVenueProfile(t *testing.T) {
 		date := start.Format(time.DateOnly)
 		d.Item.Name, d.Item.Status, d.Item.Classifications = name, status, classes
 		d.Item.Start.DateTime, d.Item.Start.LocalDate = &start, &date
+		d.Item.Start.Timezone = pointer("UTC")
+		d.Item.PublicSale = models.PublicSale{}
+		if firstPrice != "" {
+			at := start.AddDate(0, 0, -21)
+			d.Item.PublicSale.Start = &at
+		}
 		d.Item.Venues = []models.Venue{{ID: venue, Place: models.Place{Name: "Profile Hall"}}}
 		if _, _, err := p.Saved().Save(t.Context(), owner.ID, d); err != nil {
 			t.Fatal(err)
@@ -114,6 +120,27 @@ func TestMariaDBVenueProfile(t *testing.T) {
 	// Window: 3 run nights + solo + cancelled + 2 cafés + 2 past = 9; the
 	// unannounced date, add-ons, the year-old show and other venues never count.
 	g := profile.Genres
+	if lead := profile.SaleLead; lead.Known != 5 || lead.MedianDays == nil || *lead.MedianDays != 21 {
+		t.Fatalf("sale lead: %+v", lead)
+	}
+	// A corrected sale can become TBD even when the old timestamp remains.
+	execSQL(t, p.db, `UPDATE event_snapshots SET snapshot=JSON_SET(snapshot,'$.public_sale.start_tbd',true) WHERE event_id='ticketmaster:VPSolo'`)
+	corrected, err := svc.VenueProfile(t.Context(), venue)
+	if err != nil || corrected.SaleLead.Known != 4 || corrected.SaleLead.MedianDays != nil {
+		t.Fatalf("corrected sample: %+v, %v", corrected.SaleLead, err)
+	}
+	// Six leads of 0, 0, 0, 21, 21, 21 days. Keep legitimate same-day sales
+	// and average the middle two rather than choosing one or rounding it.
+	execSQL(t, p.db, `UPDATE event_snapshots SET snapshot=JSON_SET(snapshot,'$.public_sale.start',JSON_VALUE(snapshot,'$.start.date_time')) WHERE event_id IN ('ticketmaster:VPCafe','ticketmaster:VPCafeAccent','ticketmaster:VPRun1')`)
+	even, err := svc.VenueProfile(t.Context(), venue)
+	if err != nil || even.SaleLead.Known != 6 || even.SaleLead.MedianDays == nil || *even.SaleLead.MedianDays != 10.5 {
+		t.Fatalf("even sample: %+v, %v", even.SaleLead, err)
+	}
+	sample, inline, err := svc.VenueSaleTiming(t.Context(), venue)
+	if err != nil || sample.Listings != g.Listings || *sample.From != *g.From || *sample.To != *g.To ||
+		inline.Known != even.SaleLead.Known || inline.MedianDays == nil || *inline.MedianDays != 10.5 {
+		t.Fatalf("event disclosure differs from profile: %+v, %+v, %v", sample, inline, err)
+	}
 	if g.Listings != 9 || len(g.Items) != 2 || g.Items[0].Name != "Jazz" || g.Items[0].Count != 4 || g.Items[1].Name != "Rock" || g.Items[1].Count != 4 || g.Unknown != 1 || g.From == nil || g.Capped {
 		t.Fatalf("genres: %+v", g)
 	}
@@ -166,5 +193,23 @@ func TestMariaDBVenueProfile(t *testing.T) {
 	after := profile.Prices.ByDay
 	if after == nil || after.MonThu.Listings != comp.MonThu.Listings+1 || after.MonThu.Priced != comp.MonThu.Priced || after.FriSun != comp.FriSun {
 		t.Fatalf("day denominators before %+v after %+v", comp, after)
+	}
+}
+
+func TestMariaDBVenueSaleTimingCap(t *testing.T) {
+	f := newMaria(t)
+	f.migrate(t)
+	p := f.open(t)
+	db := f.runtime.Database
+	execSQL(t, f.admin, `INSERT INTO `+db+`.events (event_id,name,source_url,local_date,timezone,date_tba,date_tbd,time_tba,no_specific_time,status,venues,artists,classifications,place)
+ SELECT CONCAT('ticketmaster:cap',seq),'Busy venue','',IF(seq=1,'2026-02-01','2026-03-01'),'UTC',0,0,0,0,'onsale','[]','[]','[]','null' FROM `+db+`.seq_1_to_2001`)
+	execSQL(t, f.admin, `INSERT INTO `+db+`.event_search_facets(event_id,kind,value) SELECT event_id,'venue','ticketmaster:busy' FROM `+db+`.events`)
+	execSQL(t, f.admin, `INSERT INTO `+db+`.event_snapshots(event_id,snapshot,data_as_of) SELECT event_id,'{"public_sale":{"start":"2026-02-20T00:00:00Z","start_tbd":false}}',UTC_TIMESTAMP() FROM `+db+`.events`)
+	begin := time.Now()
+	sample, lead, err := p.Discovery().VenueSaleTiming(t.Context(), "ticketmaster:busy", "2026-01-01")
+	t.Logf("2,001 listings, dates-only query and summarization: %s", time.Since(begin))
+	if err != nil || !sample.Capped || sample.Listings != 2000 || *sample.From != "2026-03-01" || *sample.To != *sample.From ||
+		lead.Known != 2000 || lead.MedianDays == nil || *lead.MedianDays != 9 {
+		t.Fatalf("capped sample: %+v, %+v, %v", sample, lead, err)
 	}
 }

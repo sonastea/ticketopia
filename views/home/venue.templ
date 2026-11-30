@@ -1,6 +1,7 @@
 package home
 
 import "fmt"
+import "github.com/sonastea/ticketopia/internal/models"
 import "github.com/sonastea/ticketopia/views/layouts"
 import "github.com/sonastea/ticketopia/views/components/button"
 
@@ -71,6 +72,10 @@ templ Venue(p VenuePage) {
 						</p>
 					}
 				</section>
+				<section class="venue-section" aria-labelledby="venue-sales">
+					<h2 id="venue-sales">When public ticket sales start</h2>
+					@VenueSaleTiming(p.Profile.Genres, p.Profile.SaleLead)
+				</section>
 				<section class="venue-section" aria-labelledby="venue-prices">
 					<h2 id="venue-prices">Typical advertised entry price</h2>
 					if p.Profile.Prices.Enough {
@@ -98,6 +103,17 @@ templ Venue(p VenuePage) {
 			</main>
 		}
 	}
+}
+
+templ VenueSaleTiming(sample models.VenueGenreMix, lead models.VenueSaleLead) {
+	<div data-venue-sale-summary>
+		if median := lead.MedianDays; median != nil {
+			<p>{ fmt.Sprintf("The announced public sale date was a median of %g days before the event.", *median) }</p>
+		} else {
+			<p>At least five listings with usable dates are needed to show a median.</p>
+		}
+		<p class="field-note">{ venueSample(sample) } { fmt.Sprintf("%d of %d listings had comparable event and public on-sale dates.", lead.Known, sample.Listings) }</p>
+	</div>
 }
 
 templ venueFollowControl(p VenuePage) {

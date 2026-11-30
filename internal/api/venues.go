@@ -12,15 +12,35 @@ import (
 )
 
 // venueProfile reads the venue named by the route, rejecting any query.
-func (a *api) venueProfile(c echo.Context) (models.VenueProfile, error) {
+func venueRouteID(c echo.Context) (string, error) {
 	id, err := url.PathUnescape(c.Param("venue_id"))
 	if err != nil {
-		return models.VenueProfile{}, &discovery.ValidationError{Field: "venue_id", Message: "invalid URL encoding"}
+		return "", &discovery.ValidationError{Field: "venue_id", Message: "invalid URL encoding"}
 	}
 	if c.Request().URL.RawQuery != "" || c.Request().URL.ForceQuery {
-		return models.VenueProfile{}, &discovery.ValidationError{Field: "query", Message: "a venue profile does not accept filters"}
+		return "", &discovery.ValidationError{Field: "query", Message: "a venue profile does not accept filters"}
+	}
+	return id, nil
+}
+
+func (a *api) venueProfile(c echo.Context) (models.VenueProfile, error) {
+	id, err := venueRouteID(c)
+	if err != nil {
+		return models.VenueProfile{}, err
 	}
 	return a.events.VenueProfile(c.Request().Context(), id)
+}
+
+func (a *api) venueSaleTimingHandler(c echo.Context) error {
+	id, err := venueRouteID(c)
+	if err != nil {
+		return problem(c, err)
+	}
+	sample, lead, err := a.events.VenueSaleTiming(c.Request().Context(), id)
+	if err != nil {
+		return problem(c, err)
+	}
+	return render(c, 200, home.VenueSaleTiming(sample, lead))
 }
 
 // venueProfileHandler is the public venue profile from stored listings only.

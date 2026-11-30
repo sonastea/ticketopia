@@ -41,6 +41,19 @@ func (s *Service) VenueStored(ctx context.Context, id string) bool {
 	return err == nil && stored
 }
 
+func (s *Service) VenueSaleTiming(ctx context.Context, id string) (models.VenueGenreMix, models.VenueSaleLead, error) {
+	if _, err := sourceID(id); err != nil {
+		return models.VenueGenreMix{}, models.VenueSaleLead{}, &ValidationError{"venue_id", "use a ticketmaster: prefixed venue ID from an event"}
+	}
+	r, ok := s.catalog.(interface {
+		VenueSaleTiming(context.Context, string, string) (models.VenueGenreMix, models.VenueSaleLead, error)
+	})
+	if !ok {
+		return models.VenueGenreMix{}, models.VenueSaleLead{}, dberr.ErrUnavailable
+	}
+	return r.VenueSaleTiming(ctx, id, s.now().UTC().Add(-venueWindow).Format(time.DateOnly))
+}
+
 // VenueProfile describes a venue from stored listings only, with no provider
 // request: its next shows and, over the past year and upcoming, its genre mix
 // and advertised entry prices.

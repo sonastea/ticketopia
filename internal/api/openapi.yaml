@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Ticketopia API
-  version: 1.39.0
+  version: 1.40.0
   license:
     name: MIT
     identifier: MIT
@@ -3978,8 +3978,16 @@ components:
     VenueProfile:
       type: object
       additionalProperties: false
-      required: [venue, upcoming, upcoming_more, genres, prices]
+      required: [venue, upcoming, upcoming_more, genres, prices, sale_lead]
       properties:
+        sale_lead:
+          type: object
+          additionalProperties: false
+          required: [known, median_days]
+          description: Public sale timing for the same dated sample and range as genres. Uses announced sale starts only.
+          properties:
+            known: {type: integer, minimum: 0, description: Listings with comparable dates and a nonnegative lead.}
+            median_days: {type: [number, 'null'], minimum: 0, description: Median calendar days before the event when at least five listings qualify.}
         venue: {$ref: '#/components/schemas/FollowTarget'}
         upcoming:
           type: array

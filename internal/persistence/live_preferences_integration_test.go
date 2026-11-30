@@ -122,6 +122,11 @@ func TestMariaDBLivePreferenceUpgrade(t *testing.T) {
 	}
 	// Existing independent permission values must not be rewritten by the reset.
 	f.migrate(t)
+	// The original snapshot predates the stored public sale projection.
+	var projected string
+	if err := db.QueryRowContext(t.Context(), `SELECT public_sale_start FROM event_snapshots WHERE event_id=?`, detail.Item.ID).Scan(&projected); err != nil || projected != detail.Item.PublicSale.Start.Format(time.RFC3339Nano) {
+		t.Fatalf("public sale after upgrade = %q, %v", projected, err)
+	}
 	for _, table := range tables {
 		if before[table] != dump(table) {
 			t.Fatal("migration changed independent delivery data", table)

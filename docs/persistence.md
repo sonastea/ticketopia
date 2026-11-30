@@ -386,7 +386,10 @@ Recovery is a reviewed operator action, not automatic rollback or a blind retry:
 
 ### Rolling-update compatibility
 
-This binary supports **clean schema version 33 only**. Versions 0–32 and 34+ are rejected.
+This binary supports **clean schema version 34 only**. Versions 0–33 and 35+ are rejected.
+Drain v33 writers before migrating: v34 projects the confirmed public sale
+start on stored snapshots for venue summaries, including pre-upgrade rows.
+There are no new grants.
 Drain v32 writers before migrating: v33 backfills `event_snapshots.min_usd`
 from stored advertised USD ranges and keeps it current with each newer snapshot.
 No new grants are required. Partial schemas/missing columns or non-InnoDB tables fail startup. The v31-to-v32

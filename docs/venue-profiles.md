@@ -7,6 +7,13 @@ what is coming up, what plays here, and what entry costs.
 
 ## What the page shows
 
+- **Public sale timing:** event overviews show the announced sale start and
+  calendar days before the event. Expand the venue comparison to see the
+  median without leaving the event (or follow the link without JavaScript).
+  The sample dates and count are shown even when fewer than five usable
+  pairs are available and the median is withheld. A missing
+  public sale is never inferred from a presale or collection timestamp.
+
 - **Header:** the venue's stored name and location. Signed in, **Follow** uses
   the [private follows](follows.md) form and returns to the page; signed out,
   a sign-in link.
