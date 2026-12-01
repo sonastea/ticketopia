@@ -209,6 +209,21 @@ func (r *InterestRepository) List(ctx context.Context, owner string, public bool
 	}
 	query += ` ORDER BY i.interested_at DESC,i.event_id DESC LIMIT ?`
 	args = append(args, q.Limit+1)
+	return r.readItems(ctx, query, args...)
+}
+
+func (r *InterestRepository) GoingOnDate(ctx context.Context, owner, date, exceptID string) ([]interests.Item, error) {
+	ctx, cancel := context.WithTimeout(ctx, r.timeout)
+	defer cancel()
+	return r.readItems(ctx, `SELECT `+interestColumns+` FROM event_interests i
+		JOIN event_snapshots e ON e.event_id=i.event_id JOIN events d ON d.event_id=i.event_id
+		WHERE i.account_id=? AND i.stage='going' AND i.event_id<>?
+		AND d.local_date=? AND d.date_tba=0 AND d.date_tbd=0
+		AND d.status NOT IN ('canceled','cancelled','postponed')
+		ORDER BY d.local_time IS NULL,d.local_time,d.name,d.event_id`, owner, exceptID, date)
+}
+
+func (r *InterestRepository) readItems(ctx context.Context, query string, args ...any) ([]interests.Item, error) {
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, safeError("interest collection", err)

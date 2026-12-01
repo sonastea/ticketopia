@@ -80,6 +80,7 @@ type Repository interface {
 	Remove(context.Context, string, string) error
 	States(context.Context, string, []string) (map[string]State, error)
 	List(context.Context, string, bool, Query) ([]Item, error)
+	GoingOnDate(ctx context.Context, owner, date, exceptID string) ([]Item, error)
 	Participants(context.Context, string, Query) ([]Participant, error)
 }
 type Details interface {
@@ -92,6 +93,25 @@ type Service struct {
 }
 
 func New(repo Repository, details Details) *Service { return &Service{repo, details, time.Now} }
+
+// SameNight reads only the viewer's Going choices on the event's local date.
+func (s *Service) SameNight(ctx context.Context, owner string, event models.Event) ([]Item, error) {
+	if err := ownerID(owner); err != nil {
+		return nil, err
+	}
+	start := event.Start
+	switch event.Status {
+	case "canceled", "cancelled", "postponed":
+		return nil, nil
+	}
+	if start.LocalDate == nil || start.DateTBA || start.DateTBD || models.PhaseOf(event, s.now()) == models.PhaseAfter {
+		return nil, nil
+	}
+	if _, err := time.Parse(time.DateOnly, *start.LocalDate); err != nil {
+		return nil, nil
+	}
+	return s.repo.GoingOnDate(ctx, owner, *start.LocalDate, event.ID)
+}
 
 // WithClock sets the clock that decides whether Going or Went applies.
 func (s *Service) WithClock(now func() time.Time) *Service { s.now = now; return s }

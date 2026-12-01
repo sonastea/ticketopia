@@ -7,6 +7,10 @@ manage your choices at `/me/interests`. Interest is independent of private saves
 category preferences, recommendations, ticket ownership, and attendance. It does
 not reserve tickets or schedule notifications.
 
+On an event page, a signed-in viewer sees their other Going choices on the
+same announced local date, with each show's time and venue when known. This
+private heads-up does not imply overlapping performances or change either plan.
+
 ## Setup and upgrade
 
 There is no new feature flag. Enable accounts and apply migrations and grants.

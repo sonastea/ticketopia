@@ -7,6 +7,7 @@ import (
 
 	"github.com/sonastea/ticketopia/internal/accounts"
 	"github.com/sonastea/ticketopia/internal/interests"
+	"github.com/sonastea/ticketopia/internal/models"
 )
 
 // Going and Went are stages of the one Interested choice: they keep its
@@ -45,6 +46,27 @@ func TestMariaDBAttendanceStages(t *testing.T) {
 	}
 	if _, _, err := repo.Set(t.Context(), viewer.ID, upcoming, "private"); err != nil {
 		t.Fatal(err)
+	}
+	other := upcoming.Item
+	other.ID = "ticketmaster:OtherShow"
+	for _, tc := range []struct {
+		owner string
+		want  int
+	}{
+		{quiet.ID, 1},  // Own private Going choice.
+		{loud.ID, 1},   // Own public Going choice.
+		{viewer.ID, 0}, // Interested only, despite the other viewers' plans.
+	} {
+		matches, err := svc.SameNight(t.Context(), tc.owner, other)
+		if err != nil || len(matches) != tc.want || (len(matches) > 0 && matches[0].Event.ID != upcoming.Item.ID) {
+			t.Fatalf("same-night matches: %+v, %v", matches, err)
+		}
+	}
+	for _, event := range []models.Event{upcoming.Item, past.Item} {
+		matches, err := svc.SameNight(t.Context(), quiet.ID, event)
+		if err != nil || len(matches) != 0 {
+			t.Fatalf("unexpected same-night match: %+v, %v", matches, err)
+		}
 	}
 	var stageAt *time.Time
 	if err := p.db.QueryRowContext(t.Context(), `SELECT stage_at FROM event_interests WHERE account_id=? AND event_id=?`, loud.ID, upcoming.Item.ID).Scan(&stageAt); err != nil || stageAt == nil {

@@ -244,6 +244,17 @@ templ EventParticipation(page EventPage, noteID string) {
 		}
 		@InterestDetails(page.Detail.Item.ID, page.Interests, page.ActionReturnURL)
 		@AttendanceControl(page.Detail.Item, page.Interests, page.ActionReturnURL, sectionURL(page, "discussion"))
+		for _, plan := range page.SameNight {
+			<p data-same-night>
+				<strong>You’re also going to { plan.Event.Name } that night.</strong>
+				if clock, known := eventClock(plan.Event.Start); known {
+					{ clock.Format("3:04 PM") }
+				} else {
+					Time to be announced
+				}
+				· { venueLabel(plan.Event) }
+			</p>
+		}
 		<p id={ noteID } class="participation-note">
 			if page.Saves.Enabled {
 				Saves and reminders are private. Interest counts are public; your name appears only if you choose Public, and Going and Went follow that choice. Recommendations are public; a pick goes privately to one friend. Going and Went are self-reported; none of these reserve tickets or confirm attendance.

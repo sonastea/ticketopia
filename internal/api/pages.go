@@ -212,6 +212,11 @@ func (a *api) eventPageHandler(c echo.Context) error {
 		if err == nil {
 			page.Saves = a.saveView(c, []string{id})
 			page.Interests = a.interestView(c, []string{id})
+			if page.Interests.SignedIn && c.Request().Header.Get("X-Ticketopia-Panel") != "true" {
+				if viewer, err := a.principal(c, true); err == nil {
+					page.SameNight, _ = a.interests.SameNight(c.Request().Context(), viewer.Account.ID, page.Detail.Item)
+				}
+			}
 			if page.Section == "overview" && len(page.Detail.Item.Venues) > 0 {
 				page.StoredVenue = a.events.VenueStored(c.Request().Context(), page.Detail.Item.Venues[0].ID)
 			}

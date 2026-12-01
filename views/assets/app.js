@@ -1254,6 +1254,7 @@
       const response = await fetch(url, { signal: currentRequest.signal, headers, credentials: 'same-origin' });
       if (turn !== generation || !host.isConnected) return;
       if (response.status === 401 || response.redirected) {
+        host.querySelectorAll('[data-same-night]').forEach(note => note.remove());
         for (const form of host.querySelectorAll('[data-save-form], [data-interest-form], [data-discussion-form], [data-recommendation-form]')) {
           const link = document.createElement('a');
           link.href = url.href; link.className = 'text-link'; link.textContent = 'Reload to check your account';
@@ -1430,6 +1431,9 @@
       }
       const journey = history.state?.ticketopiaReturn;
       if (url.origin === location.origin && url.pathname.startsWith('/events/') && validJourney(journey)) stageReturn(url, { ...journey, steps: journey.steps + 1 });
+    });
+    addEventListener('pagehide', event => {
+      if (event.persisted) document.querySelectorAll('[data-same-night]').forEach(note => note.remove());
     });
     addEventListener('popstate', () => {
       if (!sectionRegion()) return;

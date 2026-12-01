@@ -57,7 +57,8 @@ type SearchPage struct {
 }
 
 type EventPage struct {
-	Detail models.EventDetail
+	Detail    models.EventDetail
+	SameNight []interests.Item
 	// StoredVenue means the event's venue has a profile page to link to.
 	StoredVenue       bool
 	Section           string

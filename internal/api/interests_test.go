@@ -92,6 +92,17 @@ func (r *interestStub) List(_ context.Context, owner string, public bool, _ inte
 	}
 	return items, nil
 }
+func (r *interestStub) GoingOnDate(_ context.Context, owner, date, exceptID string) ([]interests.Item, error) {
+	var matches []interests.Item
+	for id, item := range r.items[owner] {
+		start := item.Event.Start
+		if id != exceptID && item.Stage == interests.StageGoing && start.LocalDate != nil && *start.LocalDate == date && !start.DateTBA && !start.DateTBD {
+			matches = append(matches, item)
+		}
+	}
+	return matches, nil
+}
+
 func (r *interestStub) Participants(_ context.Context, id string, _ interests.Query) ([]interests.Participant, error) {
 	if r.unavailable {
 		return nil, interests.ErrUnavailable
