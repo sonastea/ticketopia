@@ -1,12 +1,60 @@
 package home
 
 import (
+	"encoding/json"
+	"strings"
 	"time"
 
+	"github.com/sonastea/ticketopia/internal/history"
 	"github.com/sonastea/ticketopia/internal/models"
 )
 
 func historyLabel(at time.Time) string { return at.UTC().Format("Jan 2, 2006, 15:04 UTC") }
+
+func savedChangeLabel(change history.Change, venueNames map[string]string) string {
+	switch change.Kind {
+	case "date":
+		var before, after models.EventStart
+		if json.Unmarshal(change.Before, &before) == nil && json.Unmarshal(change.After, &after) == nil {
+			from, to := savedScheduleLabel(before), savedScheduleLabel(after)
+			if from != to {
+				return "Schedule changed: " + from + " → " + to
+			}
+		}
+		return "Schedule changed"
+	case "venue":
+		from, to := savedVenueLabel(change.Before, venueNames), savedVenueLabel(change.After, venueNames)
+		if from != "" && to != "" && from != to {
+			return "Venue changed: " + from + " → " + to
+		}
+	}
+	return history.ChangeSummary(change)
+}
+
+func savedScheduleLabel(start models.EventStart) string {
+	if _, ok := eventDay(start); !ok && start.DateTime != nil && !start.DateTBA && !start.DateTBD {
+		return historyLabel(*start.DateTime)
+	}
+	label := startLabel(start)
+	if start.Timezone != nil {
+		label += " (" + *start.Timezone + ")"
+	}
+	return label
+}
+
+func savedVenueLabel(data json.RawMessage, venueNames map[string]string) string {
+	var ids []string
+	if json.Unmarshal(data, &ids) != nil {
+		return ""
+	}
+	for i, id := range ids {
+		if venueNames[id] == "" {
+			return ""
+		}
+		ids[i] = venueNames[id]
+	}
+	return strings.Join(ids, ", ")
+}
 
 func sortLabel(sort string) string {
 	switch sort {
@@ -19,6 +67,7 @@ func sortLabel(sort string) string {
 		return "Soonest first"
 	}
 }
+
 // coverageNote is the coverage clause of the merged results line. Complete
 // coverage needs none, and stale coverage would repeat the stale notice.
 func coverageNote(meta models.Freshness) string {

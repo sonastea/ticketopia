@@ -34,11 +34,16 @@ func scanSaved(row interface{ Scan(...any) error }) (saved.Item, error) {
 	if err != nil {
 		return item, safeError("saved event read", err)
 	}
+	err = decodeSaved(&item, snapshot)
+	return item, err
+}
+
+func decodeSaved(item *saved.Item, snapshot []byte) error {
 	if json.Unmarshal(snapshot, &item.Event) != nil {
-		return item, saved.ErrUnavailable
+		return saved.ErrUnavailable
 	}
 	item.Meta.Stale = true
-	return item, nil
+	return nil
 }
 func (r *SavedRepository) Get(ctx context.Context, owner, id string) (saved.Item, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.timeout)
@@ -188,10 +193,19 @@ func (r *SavedRepository) Remove(ctx context.Context, owner, id string) error {
 	}
 	return err
 }
-func (r *SavedRepository) List(ctx context.Context, owner string, q saved.Query) ([]saved.Item, error) {
-	ctx, cancel := context.WithTimeout(ctx, r.timeout)
-	defer cancel()
-	query := `SELECT e.snapshot,e.data_as_of,s.saved_at FROM saved_events s JOIN event_snapshots e ON e.event_id=s.event_id WHERE s.account_id=?`
+func savedListQuery(owner string, q saved.Query) (string, []any) {
+	query := `SELECT e.snapshot,e.data_as_of,s.saved_at`
+	if q.IncludeUpdates {
+		// Look up just the newest qualifying observation for each saved row.
+		// MariaDB otherwise favors scanning the primary key backwards, including
+		// routine refreshes. The change index preserves the same date order.
+		query += `,(SELECT JSON_OBJECT('ObservedAt',DATE_FORMAT(o.observed_at,'%Y-%m-%dT%H:%i:%s.%fZ'),'Changes',JSON_EXTRACT(o.changes,'$'))
+FROM event_observations o FORCE INDEX (observation_changes)
+WHERE o.event_id=s.event_id AND o.has_changes=1 AND o.observed_at>s.saved_at
+AND JSON_OVERLAPS(JSON_EXTRACT(o.changes,'$[*].kind'),'["date","venue","cancellation","postponement"]')
+ORDER BY o.observed_at DESC LIMIT 1)`
+	}
+	query += ` FROM saved_events s JOIN event_snapshots e ON e.event_id=s.event_id WHERE s.account_id=?`
 	args := []any{owner}
 	if q.Cursor != nil {
 		query += ` AND (s.saved_at<? OR (s.saved_at=? AND s.event_id<?))`
@@ -199,21 +213,44 @@ func (r *SavedRepository) List(ctx context.Context, owner string, q saved.Query)
 	}
 	query += ` ORDER BY s.saved_at DESC,s.event_id DESC LIMIT ?`
 	args = append(args, q.Limit+1)
+	return query, args
+}
+
+func (r *SavedRepository) List(ctx context.Context, owner string, q saved.Query) ([]saved.Item, error) {
+	ctx, cancel := context.WithTimeout(ctx, r.timeout)
+	defer cancel()
+	query, args := savedListQuery(owner, q)
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, safeError("saved collection read", err)
 	}
 	defer rows.Close()
-	items := []saved.Item{}
+	items := make([]saved.Item, 0, q.Limit+1)
 	for rows.Next() {
-		item, err := scanSaved(rows)
+		var item saved.Item
+		var snapshot, update []byte
+		dest := []any{&snapshot, &item.Meta.DataAsOf, &item.SavedAt}
+		if q.IncludeUpdates {
+			dest = append(dest, &update)
+		}
+		err := rows.Scan(dest...)
 		if err != nil {
+			return nil, safeError("saved collection read", err)
+		}
+		if err := decodeSaved(&item, snapshot); err != nil {
 			return nil, err
+		}
+		if len(update) != 0 && len(items) < q.Limit {
+			item.Update = decodeSavedUpdate(update)
 		}
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, safeError("saved collection read", err)
+	}
+	rows.Close()
+	if q.IncludeUpdates {
+		r.resolveSavedVenues(ctx, items)
 	}
 	return items, nil
 }

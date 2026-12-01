@@ -190,16 +190,14 @@ func (a *api) savedPage(c echo.Context) error {
 	if a.saved == nil {
 		err = saved.ErrUnavailable
 	} else {
-		page.List, err = a.saved.List(c.Request().Context(), p.Account.ID, c.QueryParams())
+		page.List, err = a.saved.ListPage(c.Request().Context(), p.Account.ID, c.QueryParams())
 	}
 	if err != nil {
 		status, _, page.Error, _ = accountError(err)
 	}
+	ids := make([]string, 0, len(page.List.Items))
 	for _, item := range page.List.Items {
 		page.Saves.States[item.Event.ID] = true
-	}
-	ids := []string{}
-	for _, item := range page.List.Items {
 		ids = append(ids, item.Event.ID)
 	}
 	page.Interests = a.interestView(c, ids)

@@ -2,10 +2,12 @@ package home
 
 import "fmt"
 import "net/url"
+import "time"
 import "github.com/sonastea/ticketopia/views/layouts"
 import "github.com/sonastea/ticketopia/views/components/button"
 import "github.com/sonastea/ticketopia/views/components/alert"
 import "github.com/sonastea/ticketopia/views/components/empty"
+import "github.com/sonastea/ticketopia/internal/saved"
 
 templ Saved(page SavedPage) {
 	@layouts.App("saved", "Saved events") {
@@ -36,7 +38,9 @@ templ Saved(page SavedPage) {
 			} else {
 				@layouts.ResultsMeta("Last-known event details are kept with your saves. Check the event or ticket page for current availability.", "Newest saved first")
 				<ul id="event-list" class="event-list" aria-label="Your saved events">
-					@EventRows(page.events(), page.ReturnURL, "", page.Saves, page.ReturnURL, page.Interests)
+					for _, item := range page.List.Items {
+						@EventRow(item.Event, page.ReturnURL, "", page.Saves, page.ReturnURL, page.Interests, nil, nil, false, rowMode{SavedUpdate: item.Update})
+					}
 				</ul>
 				<div class="pagination">
 					if page.List.NextCursor != nil {
@@ -51,6 +55,17 @@ templ Saved(page SavedPage) {
 			@SourceFooter()
 		</main>
 	}
+}
+
+templ SavedUpdateNotice(update *saved.Update, eventName, overviewURL string) {
+	<div class="saved-update">
+		<p><strong>Changed since you saved</strong></p>
+		for _, change := range update.Changes {
+			<p>{ savedChangeLabel(change, update.VenueNames) }</p>
+		}
+		<p class="field-note">Observed <time datetime={ update.ObservedAt.Format(time.RFC3339Nano) }>{ historyLabel(update.ObservedAt) }</time></p>
+		<a class="text-link" href={ templ.URL(overviewURL + "#event-history") } aria-label={ "Event history for " + eventName }>Event history</a>
+	</div>
 }
 
 // Keep feedback outside the controls row so its size cannot move any action.

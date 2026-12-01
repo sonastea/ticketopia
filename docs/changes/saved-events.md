@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 2026-12-01 — Changes to saved shows
+
+- Show the latest relevant date, venue, cancellation or postponement
+  observation after each bookmark, with a direct link to event history.
+- Use the indexed, paginated history lookup and batch venue names on changed
+  rows. See [Saved change performance](../saved-events.md#saved-change-performance).
+
 ### 2026-10-26 — Clearer pending and connection feedback
 
 - Save, Interested and recommendation writes still pending after 300ms swap the

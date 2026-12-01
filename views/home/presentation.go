@@ -318,13 +318,6 @@ type SavedPage struct {
 	Error     string
 }
 
-func (page SavedPage) events() []models.Event {
-	items := make([]models.Event, 0, len(page.List.Items))
-	for _, item := range page.List.Items {
-		items = append(items, item.Event)
-	}
-	return items
-}
 func (page SavedPage) nextURL() string {
 	u, _ := url.Parse(page.ReturnURL)
 	values := u.Query()

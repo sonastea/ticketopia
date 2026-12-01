@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/sonastea/ticketopia/internal/models"
+	"github.com/sonastea/ticketopia/internal/saved"
 )
 
 // eventGroup names the stretch of the calendar a date-sorted Discover result
@@ -32,12 +33,13 @@ type discoverRow struct {
 	Countdown string
 }
 
-// rowMode is how a result row sits in Discover's agenda.
+// rowMode carries presentation details specific to a result surface.
 type rowMode struct {
-	Budget    bool
-	Lead      bool
-	Kind      string
-	Countdown string
+	Budget      bool
+	Lead        bool
+	Kind        string
+	Countdown   string
+	SavedUpdate *saved.Update
 }
 
 // discoverRows groups date-sorted results under calendar headings and marks

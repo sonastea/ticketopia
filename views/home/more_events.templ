@@ -104,6 +104,9 @@ templ EventRow(event models.Event, returnURL string, selectedID string, saves Sa
 				}
 			</div>
 			<p class="genre-label">{ classificationLabel(event) }</p>
+			if mode.SavedUpdate != nil {
+				@SavedUpdateNotice(mode.SavedUpdate, event.Name, string(overviewURL))
+			}
 			if item, ok := matches[event.ID]; ok {
 				<div class="radar-match">
 					<p class="field-note"><strong>Why this event</strong></p>

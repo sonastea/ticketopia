@@ -63,6 +63,13 @@ For Kubernetes, reconcile the corresponding grants in the operator manifests.
   restores browsing position and event-title focus; removing the last save restores
   the empty state. Row titles and artwork open Overview; tickets are direct and
   reminders live in the event view's secondary participation group.
+- **Changed since you saved** shows the latest observed schedule or venue
+  change, cancellation, or postponement after the current save. When the old
+  and new details are known, it shows both, along with the observation time and
+  a link to the [event history](event-history.md#meaningful-changes). Saving
+  again after removing the bookmark resets the cutoff. These notices are
+  private and in-app only; they do not indicate when Ticketmaster made the
+  change.
 - Saved collections read last-known SQL snapshots without calling Ticketmaster.
   They retain event identity, dates/TBA flags, venue, category, artists, source URL,
   prices, images, sale information and description. Snapshot copy explicitly tells
@@ -76,6 +83,28 @@ For Kubernetes, reconcile the corresponding grants in the operator manifests.
   state ([restoring loaded pages](discovery.md#restoring-loaded-pages)); browser
   history never stores private controls. Back/forward-cache restores revalidate
   private state in bounded batches.
+
+### Saved change performance
+
+The paginated Saved query looks up the latest qualifying observation through
+`observation_changes`. Routine refreshes are skipped. A page that includes a
+venue change uses one additional batched lookup for the old and new names.
+These reads use the stored catalog, with no additional provider requests or
+schema changes. The saved-events API continues to return the same payload.
+
+Run the local MariaDB fixture benchmark (100 saves and 18,000 observations):
+
+```sh
+MARIADB_TEST_ADDR=127.0.0.1:3307 go test -v ./internal/persistence \
+  -run '^TestMariaDBSavedUpdates$' -bench '^BenchmarkMariaDBSavedUpdates$' \
+  -benchtime=750ms -count=3
+```
+
+The benchmark logs the execution plan and compares the same collection with
+and without notices. See [load-testing results](load-testing.md#2026-12-01--saved-change-notices).
+Set `SAVED_UPDATES_BROWSER_SCRIPT="$PWD/scripts/saved-updates-browser.cjs"` and
+run `TestMariaDBSavedUpdates` without `-bench` to check the notice and history
+link in signed-in desktop, phone, and no-JavaScript views.
 
 ## Action feedback and collection removal
 

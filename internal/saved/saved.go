@@ -15,6 +15,7 @@ import (
 
 	"github.com/sonastea/ticketopia/internal/accounts"
 	"github.com/sonastea/ticketopia/internal/discovery"
+	"github.com/sonastea/ticketopia/internal/history"
 	"github.com/sonastea/ticketopia/internal/models"
 )
 
@@ -26,6 +27,14 @@ type Item struct {
 	Event   models.Event     `json:"event"`
 	SavedAt time.Time        `json:"saved_at"`
 	Meta    models.Freshness `json:"meta"`
+	Update  *Update          `json:"-"`
+}
+
+// Update is the latest relevant observation after a bookmark was created.
+type Update struct {
+	ObservedAt time.Time
+	Changes    []history.Change
+	VenueNames map[string]string
 }
 type List struct {
 	Items      []Item  `json:"items"`
@@ -38,8 +47,9 @@ type Cursor struct {
 	ID      string    `json:"id"`
 }
 type Query struct {
-	Limit  int
-	Cursor *Cursor
+	Limit          int
+	Cursor         *Cursor
+	IncludeUpdates bool
 }
 
 func EncodeCursor(owner string, at time.Time, id string) *string {
@@ -188,6 +198,14 @@ func ParseQuery(values url.Values, owner string) (Query, error) {
 	return q, nil
 }
 func (s *Service) List(ctx context.Context, owner string, values url.Values) (List, error) {
+	return s.list(ctx, owner, values, false)
+}
+
+func (s *Service) ListPage(ctx context.Context, owner string, values url.Values) (List, error) {
+	return s.list(ctx, owner, values, true)
+}
+
+func (s *Service) list(ctx context.Context, owner string, values url.Values, includeUpdates bool) (List, error) {
 	if err := ownerID(owner); err != nil {
 		return List{}, err
 	}
@@ -195,6 +213,7 @@ func (s *Service) List(ctx context.Context, owner string, values url.Values) (Li
 	if err != nil {
 		return List{}, err
 	}
+	q.IncludeUpdates = includeUpdates
 	items, err := s.repo.List(ctx, owner, q)
 	if err != nil {
 		return List{}, err

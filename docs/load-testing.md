@@ -390,3 +390,23 @@ every snapshot in every city (about 10,000 events; the 2026-11-10 run had a
 smaller catalog). Starting city searches from their place rows reads 2,567
 instead of 10,248 rows in production (`ANALYZE`); see the
 [discovery change](changes/discovery.md). Remeasure after deploying it.
+
+### 2026-12-01 — Saved change notices
+
+Local MariaDB 12.3.3, 100 saves and 18,000 observations. One in five events
+has a venue update behind 10 sale-only changes and 100 routine observations.
+The median of three runs compares the same fixture with notices off and on:
+
+| Read | Notices off | Notices on |
+|---|---:|---:|
+| 20-row Saved repository read, mean | 1.19 ms | 2.52 ms |
+| 100-row Saved repository read, mean | 2.06 ms | 5.17 ms |
+| 20-row authenticated Saved handler, p95 | 4.53 ms | 6.97 ms |
+
+`ANALYZE FORMAT=JSON` showed the primary-key plan reading about 167
+observations per event. Selecting `observation_changes` reduced that to about
+10, without a filesort. The repository timings include the batched venue-name
+read when needed. The handler measurement includes authentication, database
+work and HTML rendering; it excludes network transfer and browser paint.
+Earlier mixed-traffic p95s above use a different workload and are not
+directly comparable. See [benchmark command](saved-events.md#saved-change-performance).

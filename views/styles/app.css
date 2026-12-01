@@ -2688,6 +2688,16 @@ html:has(.filter-sheet:modal) {
 .context-activity .recommendation-editor { margin-block: .75rem 1rem; }
 .context-thread { padding-block: 1.25rem; }
 .context-thread > .text-link { display: flex; align-items: center; min-block-size: 2.75rem; }
+.saved-update {
+  margin-block-start: .5rem;
+  padding-block: .5rem 0;
+  padding-inline: .75rem;
+  border: 1px solid var(--control-line);
+  border-radius: .5rem;
+  font-size: .875rem;
+}
+.saved-update > .text-link { display: inline-flex; align-items: center; min-block-size: 2.75rem; }
+.saved-update > .text-link:active { color: var(--brand-active); }
 .context-thread h2 { font-size: 1.125rem; margin-block-start: 1.5rem; }
 .context-thread .discussion-reply-composer { margin-block-start: 1.5rem; }
 .discussion-list .recommendation-copy > .text-link { display: flex; align-items: center; min-block-size: 2.75rem; }

@@ -409,7 +409,7 @@ templ EventDateItem(page EventPage, d models.EventDate) {
 }
 
 templ EventHistory(history *models.EventHistory) {
-	<h3>Event history</h3>
+	<h3 id="event-history">Event history</h3>
 	if history == nil {
 		<p>No dated observations have been collected for this event yet.</p>
 	} else {

@@ -5,6 +5,7 @@ one entry per feature. Related changes stay in the same feature document. Browse
 [all feature histories](changes/) or open only the feature relevant to your task.
 
 - 2026-12-01 — [App-wide rework](changes/app-rework.md)
+- 2026-12-01 — [Private saved events](changes/saved-events.md)
 - 2026-11-30 — [Same-night heads-up](changes/same-night.md)
 - 2026-11-30 — [Event discovery](changes/discovery.md)
 - 2026-11-30 — [Reliable event history](changes/event-history.md)
@@ -23,4 +24,3 @@ one entry per feature. Related changes stay in the same feature document. Browse
 - 2026-11-20 — [CI performance](changes/ci-performance.md)
 - 2026-11-19 — [Observability](changes/observability.md)
 - 2026-11-15 — [Local development services](changes/local-development.md)
-- 2026-11-12 — [UI components](changes/ui-components.md)
