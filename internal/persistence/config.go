@@ -17,6 +17,7 @@ import (
 )
 
 type Config struct {
+	migration                                                    bool
 	Enabled                                                      bool
 	Host, Port, Database, User                                   string
 	Password                                                     string `json:"-"`
@@ -32,7 +33,7 @@ func (c Config) GoString() string { return c.String() }
 // ConfigFromEnv deliberately accepts no DSN or arbitrary driver parameters.
 // Migration credentials are never read by the application's runtime path.
 func ConfigFromEnv(migration bool) (Config, error) {
-	c := Config{Port: "3306", TLSMode: "verify-full", MaxOpen: 10, MaxIdle: 2,
+	c := Config{migration: migration, Port: "3306", TLSMode: "verify-full", MaxOpen: 10, MaxIdle: 2,
 		Lifetime: 5 * time.Minute, IdleTime: time.Minute, DialTimeout: 3 * time.Second,
 		ReadTimeout: 5 * time.Second, WriteTimeout: 5 * time.Second,
 		StartupTimeout: 10 * time.Second, QueryTimeout: 3 * time.Second,

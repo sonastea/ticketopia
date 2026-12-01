@@ -144,6 +144,11 @@ context failures, and numeric MariaDB codes; raw server messages are not exposed
 CA/credential files are read at pool creation: roll/restart pools when rotating
 credentials or trust bundles, keeping overlapping CAs during rotation.
 
+On macOS, `make migrate` tries direct TCP first. If macOS returns “no route to
+host” for a private IP address, the migration client retries through the system
+`/usr/bin/nc`. The MariaDB driver still handles authentication and the configured
+TLS mode. Runtime connections and migrations on other platforms use direct TCP.
+
 `/healthz` never checks dependencies. Enabled `/readyz` makes bounded schema/version
 queries, returning 503 on database unavailability, dirty/unsupported schema, or
 shutdown; subsequent successful checks recover to 200. Disabled readiness remains

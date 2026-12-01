@@ -48,6 +48,9 @@ func connect(ctx context.Context, c Config) (*sql.DB, error) {
 	if err != nil {
 		return nil, err
 	}
+	if c.migration {
+		configureMigrationDial(d)
+	}
 	connector, err := mysql.NewConnector(d)
 	if err != nil {
 		return nil, safeError("configuration", err)
