@@ -80,6 +80,30 @@ type PublicSale struct {
 	StartTBD bool       `json:"start_tbd"`
 }
 
+// KnownStart excludes Ticketmaster's January 1, 1900 UTC placeholder. Its
+// clock time varies between listings; a long lead alone is not a placeholder.
+func (s PublicSale) KnownStart() *time.Time {
+	if s.StartTBD || s.Start == nil {
+		return nil
+	}
+	y, m, d := s.Start.UTC().Date()
+	if y == 1900 && m == time.January && d == 1 {
+		return nil
+	}
+	return s.Start
+}
+
+// Normalize existing snapshots and cached responses as they are decoded, so
+// callers need not wait for another provider refresh to receive a null start.
+func (s *PublicSale) UnmarshalJSON(data []byte) error {
+	type wire PublicSale
+	if err := json.Unmarshal(data, (*wire)(s)); err != nil {
+		return err
+	}
+	s.Start = s.KnownStart()
+	return nil
+}
+
 type Presale struct {
 	Name        string     `json:"name"`
 	Description string     `json:"description"`

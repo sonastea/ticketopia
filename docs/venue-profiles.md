@@ -13,6 +13,7 @@ what is coming up, what plays here, and what entry costs.
   The sample dates and count are shown even when fewer than five usable
   pairs are available and the median is withheld. A missing
   public sale is never inferred from a presale or collection timestamp.
+  Ticketmaster's January 1, 1900 UTC placeholder counts as missing.
 
 - **Header:** the venue's stored name and location. Signed in, **Follow** uses
   the [private follows](follows.md) form and returns to the page; signed out,

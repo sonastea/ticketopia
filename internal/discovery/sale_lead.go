@@ -9,7 +9,7 @@ import (
 // SaleLeadDays compares calendar dates in the event's zone, including across
 // daylight-saving changes. Without a zone, compare UTC only for two instants.
 func SaleLeadDays(start models.EventStart, sale models.PublicSale) (int, bool) {
-	if start.DateTBA || start.DateTBD || sale.StartTBD || sale.Start == nil ||
+	if start.DateTBA || start.DateTBD || sale.KnownStart() == nil ||
 		(start.DateTime != nil && sale.Start.After(*start.DateTime)) {
 		return 0, false
 	}

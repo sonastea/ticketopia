@@ -205,11 +205,14 @@ func TestMariaDBVenueSaleTimingCap(t *testing.T) {
  SELECT CONCAT('ticketmaster:cap',seq),'Busy venue','',IF(seq=1,'2026-02-01','2026-03-01'),'UTC',0,0,0,0,'onsale','[]','[]','[]','null' FROM `+db+`.seq_1_to_2001`)
 	execSQL(t, f.admin, `INSERT INTO `+db+`.event_search_facets(event_id,kind,value) SELECT event_id,'venue','ticketmaster:busy' FROM `+db+`.events`)
 	execSQL(t, f.admin, `INSERT INTO `+db+`.event_snapshots(event_id,snapshot,data_as_of) SELECT event_id,'{"public_sale":{"start":"2026-02-20T00:00:00Z","start_tbd":false}}',UTC_TIMESTAMP() FROM `+db+`.events`)
+	// A snapshot written before placeholder normalization still belongs in the
+	// denominator, but its projected timestamp must not count as a known sale.
+	execSQL(t, f.admin, `UPDATE `+db+`.event_snapshots SET snapshot=JSON_SET(snapshot,'$.public_sale.start','1900-01-01T18:00:00Z') WHERE event_id='ticketmaster:cap2'`)
 	begin := time.Now()
 	sample, lead, err := p.Discovery().VenueSaleTiming(t.Context(), "ticketmaster:busy", "2026-01-01")
 	t.Logf("2,001 listings, dates-only query and summarization: %s", time.Since(begin))
 	if err != nil || !sample.Capped || sample.Listings != 2000 || *sample.From != "2026-03-01" || *sample.To != *sample.From ||
-		lead.Known != 2000 || lead.MedianDays == nil || *lead.MedianDays != 9 {
+		lead.Known != 1999 || lead.MedianDays == nil || *lead.MedianDays != 9 {
 		t.Fatalf("capped sample: %+v, %+v, %v", sample, lead, err)
 	}
 }

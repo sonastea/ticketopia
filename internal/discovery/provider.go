@@ -113,9 +113,7 @@ func normalizeEvent(raw providerEvent) models.Event {
 	if start.DateTBA || start.DateTBD || start.TimeTBA || start.NoSpecificTime {
 		event.Start.DateTime = nil
 	}
-	if raw.Sales.Public.StartTBD {
-		event.PublicSale.Start = nil
-	}
+	event.PublicSale.Start = event.PublicSale.KnownStart()
 	for _, price := range raw.PriceRanges {
 		event.PriceRanges = append(event.PriceRanges, models.PriceRange{
 			Type: price.Type, Currency: price.Currency,

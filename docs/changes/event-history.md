@@ -6,6 +6,8 @@
 
 - Event overviews link to [venue sale timing](../venue-profiles.md), with a
   median, listing date range and count of usable public on-sale dates.
+- Treat Ticketmaster's January 1, 1900 placeholder as an unknown public sale
+  start, including on previously stored listings and in venue coverage.
 
 ### 2026-11-30 — Venue prices by local show day
 
