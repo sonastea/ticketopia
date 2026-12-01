@@ -114,7 +114,7 @@
   // flight starts the next one from where it visibly is, and is cancelled
   // before the destination is measured at rest.
   const slideTab = (nav, update) => {
-    const before = motionOK() && nav?.querySelector('.tab-mark');
+    const before = motionOK() ? nav?.querySelector('.tab-mark') : null;
     const was = before?.getBoundingClientRect();
     before?.slide?.cancel();
     update();
@@ -432,15 +432,14 @@
     settleRows();
     document.addEventListener('htmx:load', settleRows);
   }
-  // Enlarged labels and the bottom safe area change the navigation's height;
-  // the compact event action bar sticks just above its actual edge. Media
-  // queries measure rem at the browser default, so enlarged page text never
-  // fails the bar's 32rem height check; viewports under 32 actual rem are
-  // flagged so the bar stays in place instead of covering the screen. Text
-  // size changes resize the navigation, so its observer rechecks them too.
+  // Measure the navigation for scroll clearance. When enlarged text makes
+  // the viewport short in practice, keep the event's chrome in flow.
   const bottomNav = document.querySelector('.bottom-nav');
   const root = document.documentElement;
-  const flagShortViewport = () => root.toggleAttribute('data-short-viewport', innerHeight < 32 * parseFloat(getComputedStyle(root).fontSize));
+  const flagShortViewport = () => {
+    root.toggleAttribute('data-short-viewport', innerHeight < 32 * parseFloat(getComputedStyle(root).fontSize));
+    root.toggleAttribute('data-tall-bottom-nav', (bottomNav?.offsetHeight || 0) > innerHeight * .18);
+  };
   flagShortViewport();
   addEventListener('resize', flagShortViewport);
   if (bottomNav && window.ResizeObserver) {
@@ -1086,6 +1085,20 @@
   const sectionNames = { overview: 'Overview', discussion: 'Questions & tips', community: 'Recommendations' };
   const sectionHost = () => document.querySelector('[data-event-shell]');
   const sectionRegion = () => sectionHost()?.querySelector('[data-event-section-region]');
+  const revealEventFocus = target => {
+    if (!(target instanceof HTMLElement) || target !== document.activeElement || !target.matches(':focus-visible') ||
+        !sectionHost()?.contains(target) || matchMedia('(min-width: 62rem)').matches) return;
+    const rect = target.getBoundingClientRect();
+    const header = document.querySelector('.compact-header');
+    const sticks = element => element && getComputedStyle(element).position === 'sticky';
+    const top = sticks(header) ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
+    if (rect.top < top || rect.bottom > innerHeight) target.scrollIntoView({ block: 'center' });
+  };
+  let restoringSectionFocus = false;
+  document.addEventListener('focusin', event => {
+    if (!restoringSectionFocus) requestAnimationFrame(() => revealEventFocus(event.target));
+  });
+  addEventListener('resize', () => requestAnimationFrame(() => revealEventFocus(document.activeElement)));
   const rememberSection = () => {
     const region = sectionRegion();
     if (!region || renderedURL !== location.href) return;
@@ -1157,7 +1170,7 @@
     const started = performance.now();
     // Focus may move only from nowhere, the editor, or the control that asked
     // for Recommend (often hidden once the section loads).
-    const unclaimed = active => !active || active === document.body || editor?.contains(active) || active.matches('[data-recommend-intent], [data-event-section]');
+    const unclaimed = active => !active || active === document.body || editor?.contains(active) || active.matches('[data-event-section]');
     const attempt = () => {
       if (turn !== recommendTurn || !target.isConnected || (editor && !editor.open)) return;
       if (!unclaimed(document.activeElement)) return;
@@ -1186,8 +1199,6 @@
         sectionHost().dataset.contextSection = section;
         sectionHost().dataset.contextThread = '';
       }
-      const recommend = sectionHost().querySelector('[data-recommend-intent]');
-      if (recommend) recommend.hidden = section === 'community';
       // No fresh nav arrived, so move the mark here as the server would render it.
       const nav = sectionHost().querySelector('.event-section-nav');
       slideTab(nav, () => {
@@ -1328,7 +1339,9 @@
             for (let disclosure = target.closest('details'); disclosure; disclosure = disclosure.parentElement.closest('details')) {
               disclosure.open = true;
             }
-            target.focus({ preventScroll: true });
+            restoringSectionFocus = true;
+            try { target.focus({ preventScroll: true }); }
+            finally { restoringSectionFocus = false; }
           }
         } else if (recommend) openRecommendation(host);
         else if (confirmation) {
@@ -1360,6 +1373,7 @@
           const rect = nav.getBoundingClientRect();
           const bounds = panel && matchMedia('(min-width: 62rem)').matches ? document.getElementById('event-context').getBoundingClientRect() : { top: 0, bottom: innerHeight };
           if (rect.bottom < bounds.top || rect.top > bounds.bottom) nav.scrollIntoView({ block: 'nearest' });
+          if (push) revealEventFocus(document.activeElement);
         }
         rememberSection();
         resolve();
@@ -1372,6 +1386,28 @@
       if (turn === generation) region.removeAttribute('aria-busy');
     }
   };
+  addEventListener('pagehide', event => {
+    if (event.persisted) document.querySelectorAll('[data-same-night]').forEach(note => note.remove());
+  });
+  // A different tab can switch accounts while this document stays alive.
+  // Withhold the old plans before showing it again, even if revalidation fails.
+  document.addEventListener('visibilitychange', () => {
+    const host = sectionHost();
+    const region = sectionRegion();
+    if (!host || !region) return;
+    if (document.hidden) {
+      if (host.querySelector('[data-same-night]')) host.dataset.recheckPlans = '';
+      host.querySelectorAll('[data-same-night]').forEach(note => note.remove());
+      return;
+    }
+    if (!host.hasAttribute('data-recheck-plans') && !host.querySelector('[data-same-night]')) return;
+    delete host.dataset.recheckPlans;
+    host.querySelectorAll('[data-same-night]').forEach(note => note.remove());
+    const current = new URL(location.href);
+    const sectionURL = host.querySelector('[data-context-thread-url]')?.dataset.contextThreadUrl ||
+      host.querySelector('[data-event-section][aria-current="page"]')?.href;
+    switchSection(workspace && sectionURL ? new URL(sectionURL, current) : current, current, false, false, null, true);
+  });
   if (!workspace) {
     if (isCollectionPath(location.pathname)) {
       document.addEventListener('click', event => {
@@ -1431,9 +1467,6 @@
       }
       const journey = history.state?.ticketopiaReturn;
       if (url.origin === location.origin && url.pathname.startsWith('/events/') && validJourney(journey)) stageReturn(url, { ...journey, steps: journey.steps + 1 });
-    });
-    addEventListener('pagehide', event => {
-      if (event.persisted) document.querySelectorAll('[data-same-night]').forEach(note => note.remove());
     });
     addEventListener('popstate', () => {
       if (!sectionRegion()) return;
@@ -1833,7 +1866,7 @@
       // was selected; history restores keep focus where the browser left it.
       else if (push || panelHadFocus || !desktop.matches) {
         if (!desktop.matches) scrollTo(0, 0);
-        heading.focus({ preventScroll: true });
+        (desktop.matches ? context : heading).focus({ preventScroll: true });
       }
       status.textContent = confirmation?.notice || 'Event preview loaded: ' + context.querySelector('.context-heading h2').textContent;
     } catch {

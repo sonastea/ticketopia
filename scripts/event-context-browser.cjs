@@ -37,10 +37,10 @@ const check = (name, value) => {assert.ok(value, name); report.checks.push(name)
       await row.locator('.event-link').focus(); await page.keyboard.press('Enter'); await settled();
       check(name + ': default is useful Overview', await panel.getByRole('heading', {name: 'About the event'}).isVisible() && await panel.getByText('Bring photo ID.', {exact: false}).isVisible());
       check(name + ': one section navigation', await panel.locator('.event-section-nav').count() === 1);
-      check(name + ': tickets precede artwork', await panel.locator('.ticket-link').evaluate(n => n.getBoundingClientRect().top < document.querySelector('[data-section-body] > .event-image').getBoundingClientRect().top));
+      check(name + ': missing artwork leaves room for event details', !await panel.locator('[data-section-body] > .event-image').isVisible());
       check(name + ': one complete compact view', await panel.locator('.open-event').isVisible() === (width >= 992 && !zoom));
       check(name + ': no horizontal overflow', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      check(name + ': primary and navigation targets are touch sized', await panel.locator('.ticket-link, .save-button, .event-section-nav a').evaluateAll(nodes => nodes.every(n => n.getBoundingClientRect().height >= 44)));
+      check(name + ': primary and navigation targets are touch sized', await panel.locator('.ticket-link, .save-button, .event-section-nav a').evaluateAll(nodes => nodes.every(n => n.offsetHeight >= 44)));
       await panel.locator('.ticket-link').focus();
       check(name + ': keyboard focus remains visible', await panel.locator('.ticket-link').evaluate(n => getComputedStyle(n).outlineStyle === 'solid'));
       if (out) {
@@ -81,6 +81,7 @@ const check = (name, value) => {assert.ok(value, name); report.checks.push(name)
     for (const standalone of [false, true]) {
       await page.setViewportSize({width: 1440, height: 900});
       await page.goto(base + (standalone ? '/events/ticketmaster:CSS_0' : '/?selected_event=ticketmaster%3ACSS_0'));
+      await page.evaluate(() => sessionStorage.removeItem('ticketopia-recommendation-draft:css-fixture:ticketmaster:CSS_0'));
       const host = page.locator('[data-event-shell]');
       const region = host.locator('[data-event-section-region]');
       const idle = () => page.waitForFunction(() => !document.querySelector('[data-event-section-region][aria-busy]'));
@@ -124,20 +125,22 @@ const check = (name, value) => {assert.ok(value, name); report.checks.push(name)
       await page.unroute('**/events/**');
       await region.locator('[data-section-retry]').click(); await idle();
       await host.locator('[data-event-section="overview"]').click(); await idle();
-      // Moving focus while the composer opens must win over its focus retries.
-      await host.locator('[data-recommend-intent]').click();
-      await host.locator('.ticket-link').first().focus();
-      await page.waitForTimeout(700); await idle();
-      check(mode + ': focus moved during Recommend stays where the person put it', await host.locator('.ticket-link').first().evaluate(n => n === document.activeElement));
-      await host.locator('[data-event-section="overview"]').click(); await idle();
-      await host.locator('[data-recommend-intent]').click(); await idle();
-      // Focus moves once the section and disclosure transitions finish.
-      check(mode + ': Recommend opens and focuses composer after transitions', await page.waitForFunction(() => document.activeElement?.matches('[data-recommendation-form] textarea'), null, {timeout: 3000}).then(() => true, () => false));
+      await host.locator('[data-event-section="community"]').click(); await idle();
+      const editorTrigger = host.locator('[data-recommendation-editor] > summary');
+      check(mode + ': visiting Recommendations does not open an untouched composer',
+        !await editorTrigger.evaluate(trigger => trigger.parentElement.open));
+      await editorTrigger.scrollIntoViewIfNeeded();
+      await editorTrigger.click();
+      await host.locator('[data-recommendation-form] .composer-audience').waitFor();
       check(mode + ': recommendation audience stays beside publishing action', await host.locator('[data-recommendation-form] .composer-audience').isVisible());
-      await host.locator('[data-recommendation-form] textarea').fill('Retained recommendation draft');
+      const reason = host.locator('[data-recommendation-form] textarea');
+      await reason.click();
+      await reason.pressSequentially('Retained recommendation draft');
       await host.locator('[data-event-section="overview"]').click(); await idle();
       await host.locator('[data-event-section="community"]').click(); await idle();
-      check(mode + ': recommendation draft survives sections', await host.locator('[data-recommendation-form] textarea').inputValue() === 'Retained recommendation draft');
+      await page.waitForFunction(() =>
+        document.querySelector('[data-recommendation-editor][open] textarea')?.value === 'Retained recommendation draft');
+      check(mode + ': recommendation draft survives sections', true);
       if (out) {const file = path.join(out, 'sections-' + mode + '.png'); await page.screenshot({path: file, fullPage: true}); report.screenshots.push(file);}
       const noOpHistory = await page.evaluate(() => history.length);
       let fragments = 0;
@@ -182,6 +185,7 @@ const check = (name, value) => {assert.ok(value, name); report.checks.push(name)
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto(base + '/?selected=true');
     let saved = true;
+    await panel.getByText('More actions', {exact:true}).click();
     await page.route('**/saved/ticketmaster:CSS_0', async route => {saved = !saved; await route.fulfill({json: {event_id: 'ticketmaster:CSS_0', saved}});});
     await panel.locator('[data-save-form] button').click();
     await panel.locator('[data-reminder-id]').waitFor({state: 'hidden'});
@@ -198,7 +202,8 @@ const check = (name, value) => {assert.ok(value, name); report.checks.push(name)
     for (const status of ['canceled', 'postponed', 'offsale', 'unknown']) {
       await page.goto(base + '/events/ticketmaster:CSS_0?status=' + status + '&stale=true');
       check(status + ': honest status and adjacent stale warning', await page.locator('[data-status="' + status + '"]').isVisible() && await page.getByText('Showing last-known details', {exact: false}).first().isVisible());
-      check(status + ': supplied ticket link remains named', await page.locator('.ticket-link').and(page.getByRole('link', {name: /^Tickets on Ticketmaster/})).count() === 1);
+      const action = ['canceled', 'postponed'].includes(status) ? 'Check event updates' : 'Verify ticket details';
+      check(status + ': supplied ticket link remains named', await page.locator('.ticket-link').and(page.getByRole('link', {name: action + ' on Ticketmaster'})).count() === 1);
     }
     await page.goto(base + '/events/ticketmaster:CSS_0?ticket=missing&account=disabled');
     check('Missing URL has explanation, no fake ticket action', !await page.locator('.ticket-link').count() && await page.getByText("A ticket link hasn't been supplied for this event.").isVisible());
@@ -221,8 +226,96 @@ const check = (name, value) => {assert.ok(value, name); report.checks.push(name)
     // page JavaScript, Playwright's click retry stalls, so let it finish first.
     for (let i = 0; i < 50 && await native.evaluate(() => document.getAnimations().some(a => /view-transition/.test(a.animationName))); i++) await native.waitForTimeout(20);
     check('Native event access exposes details and tickets', await native.locator('.ticket-link').isVisible() && await native.getByText('Bring photo ID.', {exact: false}).isVisible());
-    await native.getByRole('link', {name: 'Questions & tips', exact: true}).click();
+    check('Phone shows the supplied entry notice before plans and inline tickets', await native.locator('.entry-notice').evaluate(notice => {
+      const bottom = notice.getBoundingClientRect().bottom;
+      return bottom <= document.querySelector('.event-participation').getBoundingClientRect().top &&
+        bottom <= document.querySelector('.event-primary-actions .ticket-link').getBoundingClientRect().top;
+    }));
+    check('The compact ticket action visibly identifies its destination', await native.locator('.ticket-provider').first().evaluate(provider =>
+      provider.textContent === 'Ticketmaster' && provider.getBoundingClientRect().width > 44));
+    check('Phone overview keeps both ticket controls and app navigation inline', await native.evaluate(() =>
+      ['.event-primary-actions > .event-action-group', '.bottom-nav'].every(selector =>
+        getComputedStyle(document.querySelector(selector)).position === 'static')));
+    await native.locator('.secondary-plan-actions > summary').click();
+    await native.locator('[data-reminder-id]').waitFor();
+    check('Native More actions exposes eligible reminder settings', await native.locator('[data-reminder-id]').isVisible());
+    await native.locator('.secondary-plan-actions > summary').press('Enter');
+    await native.getByRole('link', {name: 'Questions & tips', exact: true}).press('Enter');
     check('Native section links remain useful', await native.getByRole('heading', {name: 'Questions & tips'}).isVisible());
+    await page.setViewportSize({width: 320, height: 800});
+    for (const status of ['canceled', 'unknown']) {
+      await page.goto(base + '/events/ticketmaster:CSS_0?status=' + status + '&stale=true&account=guest');
+      check(status + ': long provider action stays in flow and fits a narrow phone', await page.evaluate(() =>
+        getComputedStyle(document.querySelector('.event-primary-actions > .event-action-group')).position !== 'sticky' &&
+        document.documentElement.scrollWidth <= innerWidth));
+    }
+    const compact = await browser.newPage({viewport: {width: 320, height: 568}, reducedMotion: 'reduce', hasTouch: true});
+    for (const [mode, start] of [['preview', '/'], ['page', '/events/ticketmaster:CSS_0']]) {
+      await compact.goto(base + start);
+      const host = compact.locator('[data-event-shell]');
+      if (mode === 'preview') await compact.locator('.event-link').first().tap();
+      const tabs = host.locator('.event-section-nav');
+      await tabs.waitFor();
+      const readingOrder = await host.ariaSnapshot();
+      const landmarks = ['heading "A good night in the city"', 'Neighborhood Hall', 'region "Before you go"',
+        'link "Tickets on Ticketmaster', 'button "Remove from Saved', 'region "Your plans"', 'navigation "Event sections"'];
+      let previous = -1;
+      check(mode + ': accessible reading order goes from event facts to tickets, plans and sections',
+        landmarks.every(landmark => {
+          const index = readingOrder.indexOf(landmark);
+          const follows = index > previous;
+          previous = index;
+          return follows;
+        }));
+      check(mode + ': short phone keeps bottom navigation in flow', await compact.locator('.bottom-nav').evaluate(nav => getComputedStyle(nav).position === 'static'));
+      await tabs.locator('[data-event-section="discussion"]').tap();
+      await host.locator('[data-section="discussion"]:not([aria-busy])').waitFor();
+      check(mode + ': reduced-motion tap loads the discussion', await host.getByRole('heading', {name: 'Questions & tips', exact: true}).isVisible());
+      await compact.setViewportSize({width: 390, height: 844});
+      await compact.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+      await compact.locator('html[data-short-viewport]').waitFor();
+      check(mode + ': enlarged text keeps bottom navigation in flow', await compact.locator('.bottom-nav').evaluate(nav => getComputedStyle(nav).position === 'static'));
+      const overview = tabs.locator('[data-event-section="overview"]');
+      await overview.press('Enter');
+      await host.locator('[data-section="overview"]:not([aria-busy])').waitFor();
+      await compact.waitForFunction(() => {
+        const link = document.querySelector('[data-event-shell] [data-event-section="overview"]');
+        const rect = link.getBoundingClientRect();
+        return document.activeElement === link && rect.top >= 0 && rect.bottom <= innerHeight;
+      });
+      check(mode + ': reduced-motion keyboard navigation retains fully visible focus', true);
+      const ticket = host.locator('.ticket-link');
+      await ticket.focus();
+      await compact.waitForFunction(() => {
+        const ticket = document.querySelector('[data-event-shell] .ticket-link');
+        const rect = ticket.getBoundingClientRect();
+        return document.activeElement === ticket && rect.top >= 0 && rect.bottom <= innerHeight;
+      });
+      check(mode + ': enlarged text keeps the focused ticket control fully visible', true);
+      await compact.setViewportSize({width: 844, height: 390});
+      await compact.waitForFunction(() => {
+        const active = document.activeElement;
+        if (!active?.matches('[data-event-shell] .ticket-link')) return false;
+        const rect = active.getBoundingClientRect();
+        if (rect.top < 0 || rect.bottom > innerHeight || rect.left < 0 || rect.right > innerWidth) return false;
+        return [[rect.left + 3, rect.top + rect.height / 2], [rect.right - 3, rect.top + rect.height / 2]]
+          .every(([x, y]) => active.contains(document.elementFromPoint(x, y)));
+      });
+      check(mode + ': landscape with enlarged text keeps focused controls clear of overlays',
+        await compact.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await compact.setViewportSize({width: 320, height: 568});
+    }
+    await compact.close();
+    const shortMotion = await browser.newPage({viewport: {width: 390, height: 600}, reducedMotion: 'no-preference'});
+    await shortMotion.goto(base + '/events/ticketmaster:CSS_0');
+    await shortMotion.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    const footerNav = shortMotion.locator('.bottom-nav');
+    await footerNav.getByRole('link', {name: 'Discover'}).waitFor();
+    check('Short phone with motion keeps the footer navigation in flow as it scrolls', await footerNav.evaluate(nav => {
+      const style = getComputedStyle(nav);
+      return style.position === 'static' && style.translate === 'none';
+    }));
+    await shortMotion.close();
     check('No browser runtime errors', !report.errors.length);
     if (out) fs.writeFileSync(path.join(out, 'event-discovery-checks.json'), JSON.stringify(report, null, 2));
     console.log(JSON.stringify({checks: report.checks.length, accessibility: report.accessibility.length, screenshots: report.screenshots.length}));

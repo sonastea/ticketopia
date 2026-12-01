@@ -4,6 +4,18 @@ Phases of the [one job per screen](../design/app-rework.md) rework.
 
 ## Unreleased
 
+### 2026-12-01 — Shared event preview and detail layout
+
+- Group event facts around Discover's date marker, with secondary artwork,
+  a compact preview toolbar, and private same-night plans alongside attendance.
+  See the [event component guide](../ui-components.md).
+- Surface supplied door and entry notices before attendance on Overview, keep
+  Ticketmaster visible in the compact ticket bar, and group secondary actions.
+- Keep navigation and ticket controls in flow on short or enlarged-text event
+  views, and preserve section switching with reduced motion.
+- Keep Tickets and Save inline on phones so section links do not sit under
+  a second floating bar.
+
 ### 2026-11-25 — Reading-first recommendations, reordering and conversation feeds
 
 - Event Recommendations lead with people's reasons; writing or editing your own

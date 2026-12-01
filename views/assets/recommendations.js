@@ -42,15 +42,24 @@
       let reason = drafts.get(name);
       try { if (reason === undefined) reason = sessionStorage.getItem(name); } catch { /* Storage is optional. */ }
       if (typeof reason === 'string' && [...reason].length <= 500) {
-        form.elements.reason.value = reason;
-        form.closest('details').open = true;
+        const field = form.elements.reason;
+        // Section switches remember every form. A blank or unchanged draft
+        // should not open an editor the viewer did not ask to use.
+        if (reason !== field.defaultValue) {
+          field.value = reason;
+          form.closest('details').open = true;
+        }
       }
     }
   };
   document.addEventListener('input', event => { const form = event.target.closest('[data-recommendation-form]'); if (form) remember(form, true); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
   window.addEventListener('pagehide', persist);
-  document.addEventListener('ticketopia:remember-drafts', () => forms().forEach(form => remember(form)));
+  document.addEventListener('ticketopia:remember-drafts', () => {
+    for (const form of forms()) {
+      if (form.closest('[data-recommendation-editor][open]')) remember(form);
+    }
+  });
   document.addEventListener('ticketopia:section-loaded', initialize);
   // Keep recommendation is a JavaScript convenience; without it the
   // Withdraw summary closes the confirmation the same way.

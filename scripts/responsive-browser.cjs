@@ -103,10 +103,11 @@ fs.mkdirSync(out, {recursive: true});
       await activate(interest);
       await page.waitForFunction(id => [...document.querySelectorAll('[data-interest-form]')].filter(f => f.dataset.interestId === id).every(f => f.getAttribute('aria-busy') !== 'true'), id);
       check(name + ': Interested remains distinct and private', (await panel.locator('[data-interest-count]').innerText()).includes('interested') && (await interest.innerText()).includes('Private'));
-      await activate(panel.getByRole('link', {name: 'Recommend', exact: true}));
+      await activate(panel.getByRole('link', {name: 'Recommendations', exact: true}));
       // Wait for the section load to finish: a composer seen mid-load is
       // replaced, taking the typed reason and the submit with it.
       await settled();
+      await activate(panel.locator('[data-recommendation-editor] > summary'));
       await panel.locator('[data-recommendation-form] textarea').waitFor();
       await panel.locator('[data-recommendation-form] textarea').fill('A practical recommendation from ' + name + '.');
       await activate(panel.locator('[data-recommendation-form] button[value="set"]'));

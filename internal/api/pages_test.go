@@ -129,8 +129,8 @@ func TestEventSectionFragments(t *testing.T) {
 				if (posts.listCalls > 0) != (section == "discussion") || (recs.listCalls > 0) != (section == "community") {
 					t.Fatalf("%s fetched unrelated lists: discussions=%d recommendations=%d", section, posts.listCalls, recs.listCalls)
 				}
-				if section == "overview" && !strings.Contains(body, "data-recommend-intent") {
-					t.Fatal("Overview lost recommendation capability")
+				if !strings.Contains(body, `data-event-section="community"`) {
+					t.Fatal("Recommendations section is unreachable")
 				}
 				if strings.Contains(body, "data-save-form") != (cookie != "") {
 					t.Fatal("fragment retained another viewer's private controls")

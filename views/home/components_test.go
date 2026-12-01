@@ -301,7 +301,7 @@ func TestEventOverviewKeepsDecisionContentVisibleAndActionsIndependent(t *testin
 			if strings.Count(markup, "data-save-form") != 1 || strings.Count(markup, `class="interest-form"`) != 1 || strings.Count(markup, "On-sale reminder</span>") != 1 {
 				t.Fatal("actions duplicated or lost")
 			}
-			if strings.Contains(markup, "Price not listed") || strings.Contains(markup, "Add to calendar") || strings.Contains(markup, `Tickets<span class="ticket-provider">`) {
+			if strings.Contains(markup, "Price not listed") || strings.Contains(markup, "Add to calendar") || strings.Contains(markup, `class="ticket-prefix"`) {
 				t.Fatal("canceled event still looks bookable")
 			}
 			if strings.Index(markup, `data-status="canceled"`) > strings.Index(markup, "ticket-link") || strings.Index(markup, "ticket-link") > strings.Index(markup, "data-interest-form") || strings.Index(markup, "data-interest-form") > strings.Index(markup, "reminder-button") || strings.Index(markup, "reminder-button") > strings.Index(markup, "A supplied description") {

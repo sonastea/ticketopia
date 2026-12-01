@@ -164,11 +164,10 @@ instead, so WebKit and Chromium match and forced colours keep it. It reflows to 
 label on one unbroken line. Its sticky shell row and margins reserve its actual
 height plus the `--nav-float-gap` above the bottom safe area, so page content remains
 reachable without a guessed spacer; JavaScript reports the height
-(`--bottom-nav-block-size`) to the event page's sticky action bar and to the
-root `scroll-padding-block-end`, so keyboard focus scrolls clear of a pill that
-enlarged text has made taller than the 6rem floor. Because media-query rem ignores enlarged page
-text, JavaScript also sets `data-short-viewport` on the root below 32 actual
-rem of viewport height, which keeps that bar in place. Side insets use physical safe-area margins. The
+(`--bottom-nav-block-size`) to the root `scroll-padding-block-end`, so
+keyboard focus scrolls clear of a pill that enlarged text has made taller than
+the 6rem floor. On short or enlarged event views, the navigation stays in flow.
+Side insets use physical safe-area margins. The
 intermediate rail remains fixed and desktop navigation is unchanged.
 
 Secondary text uses `--muted-warm`, derived from `--muted` and `--brand`; use it
@@ -300,11 +299,26 @@ and pagination placeholders (`/?more=true` renders a Load more action).
 Set `CSS_BROWSER=webkit` and, if needed, `CSS_BROWSER_EXECUTABLE` to run the same
 checks in WebKit; the default is Chromium.
 
+The preview and full event page share a rose date marker and a single group of
+title, date, time, and venue. Tickets and Save lead; the viewer's same-night
+heads-up belongs with their attendance controls. “Who can see this?” discloses
+the longer explanation. Open event page lives in the desktop preview toolbar;
+writing a recommendation starts inside Recommendations.
+Overview puts supplied entry notices alongside the event facts, before the
+attendance controls. Reminder settings and sending a pick sit under **More
+actions**, which disappears when neither action is available. Narrow ticket
+ticket actions stay inline, retaining the provider name even when the repeated
+price is omitted.
+On phones, the main navigation follows the event content, leaving section
+links unobstructed. The header also stays in flow on short or enlarged-text
+event views. Section links still switch content with reduced motion enabled.
+
 For the event-first redesign, run `scripts/event-context-browser.cjs` against the
 same read-only server. Set `BROWSER_ENGINE=webkit` for its WebKit pass, and
 `AXE_SCRIPT=/path/to/axe.min.js` for Chromium accessibility checks. It covers
 Overview, ticket access, named sections, long content, compact/desktop behavior,
-confirmed save/reminder presentation, provider/account failures, and native links.
+confirmed save/reminder presentation, provider/account failures, native links,
+accessible reading order, and unobscured focus at 200% text in portrait and landscape.
 Journeys share `scripts/axe-scan.cjs` for their axe pass: it waits for
 time-based animations to land, and a target-size finding caused by the fixed
 bottom navigation or sticky header at the scan's scroll position is re-checked

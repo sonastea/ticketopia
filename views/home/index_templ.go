@@ -370,7 +370,7 @@ func Index(page SearchPage) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			} else if page.Selected != nil {
-				templ_7745c5c3_Err = EventContext(EventPage{Detail: *page.Selected, Section: page.Section, ReturnURL: page.ReturnURL, Saves: page.Saves, Interests: page.Interests, Participants: page.Participants, ParticipantsError: page.ParticipantsError, Recommendations: page.Recommendations, Discussions: page.Discussions, Thread: page.Thread, ActionReturnURL: page.ActionReturnURL}).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = EventContext(EventPage{Detail: *page.Selected, SameNight: page.SameNight, Section: page.Section, ReturnURL: page.ReturnURL, Saves: page.Saves, Interests: page.Interests, Participants: page.Participants, ParticipantsError: page.ParticipantsError, Recommendations: page.Recommendations, Discussions: page.Discussions, Thread: page.Thread, ActionReturnURL: page.ActionReturnURL}).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

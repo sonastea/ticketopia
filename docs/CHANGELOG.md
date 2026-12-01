@@ -4,6 +4,7 @@ Recent feature histories, ordered by latest update, with at most 20 links and
 one entry per feature. Related changes stay in the same feature document. Browse
 [all feature histories](changes/) or open only the feature relevant to your task.
 
+- 2026-12-01 — [App-wide rework](changes/app-rework.md)
 - 2026-11-30 — [Same-night heads-up](changes/same-night.md)
 - 2026-11-30 — [Event discovery](changes/discovery.md)
 - 2026-11-30 — [Reliable event history](changes/event-history.md)
@@ -16,7 +17,6 @@ one entry per feature. Related changes stay in the same feature document. Browse
 - 2026-11-28 — [Positive event communities](changes/event-communities.md)
 - 2026-11-26 — [Authentication and accounts](changes/accounts.md)
 - 2026-11-26 — [Container deployment](changes/deployment.md)
-- 2026-11-25 — [App-wide rework](changes/app-rework.md)
 - 2026-11-24 — [Personal radar and reminders](changes/personal-radar.md)
 - 2026-11-24 — [Private artist and venue follows](changes/follows.md)
 - 2026-11-23 — [Live community activity](changes/live-community-activity.md)

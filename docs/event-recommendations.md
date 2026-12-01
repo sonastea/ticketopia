@@ -30,7 +30,7 @@ and does not migrate the running development database.
 
 ## Publish, edit, and withdraw
 
-- Open an event or preview, then **Recommend** to open the native composer directly.
+- Open an event or preview, then choose **Recommendations**.
   The Recommendations section leads with the public recommendations; **Write a
   recommendation** (**Edit your recommendation** once you have one) sits beside
   the list heading as a native disclosure. Your own recommendation is marked **You**.

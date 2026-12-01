@@ -3,6 +3,7 @@ package home
 import "fmt"
 import "github.com/sonastea/ticketopia/internal/models"
 import "github.com/sonastea/ticketopia/internal/calendar"
+import "github.com/sonastea/ticketopia/internal/interests"
 import "github.com/sonastea/ticketopia/views/layouts"
 import "github.com/sonastea/ticketopia/views/components/button"
 import "github.com/sonastea/ticketopia/views/components/badge"
@@ -54,8 +55,8 @@ templ Event(page EventPage) {
 			} else {
 				<article class="event-main" data-event-shell={ page.Detail.Item.ID } data-viewer-key={ page.Saves.CSRF }>
 					<header class="event-identity" style={ tintStyle(page.Detail.Item) }>
-						@EventImage(page.Detail.Item, artDetail)
 						@EventHeading(page, false)
+						@EventImage(page.Detail.Item, artHeader)
 					</header>
 					@EventPrimaryActions(page)
 					@EventParticipation(page, "event-participation-note")
@@ -76,17 +77,15 @@ templ EventContext(page EventPage) {
 				@layouts.Icon("back")
 				<span>Back to results</span>
 			}
+			<a href={ templ.URL(sectionURL(page, "overview")) } class="card-action-secondary open-event">
+				<span>Open event page</span>
+				@layouts.IconClass("arrow", "icon card-action-arrow")
+			</a>
 			@ShareAction(page.Detail.Item)
 		</div>
 		@EventHeading(page, true)
 		@EventPrimaryActions(page)
 		@EventParticipation(page, "context-participation-note")
-		<div class="context-tools">
-			<a href={ templ.URL(sectionURL(page, "overview")) } class="card-action-secondary open-event">
-				<span>Open event page</span>
-				@layouts.IconClass("arrow", "icon card-action-arrow")
-			</a>
-		</div>
 		@EventSections(page)
 		@EventSectionRegion(page, true)
 		@EventProvenance(page)
@@ -102,7 +101,7 @@ templ EventSectionResponse(page EventPage, panel bool) {
 			@EventHeading(page, panel)
 			@EventPrimaryActions(page)
 			if !panel {
-				@EventImage(page.Detail.Item, artDetail)
+				@EventImage(page.Detail.Item, artHeader)
 			}
 			@EventSections(page)
 			if panel {
@@ -116,22 +115,21 @@ templ EventSectionResponse(page EventPage, panel bool) {
 }
 
 templ EventHeading(page EventPage, panel bool) {
-	if panel {
-		<div class="context-heading" data-shell-facts>
+	<div class={ "event-heading", templ.KV("context-heading", panel) } data-shell-facts>
+		@EventDateStub(page.Detail.Item.Start)
+		<div>
 			@EventScheduleNotice(page.Detail.Item.Status)
-			<h2 style={ transitionStyle("title", page.Detail.Item.ID) }>{ page.Detail.Item.Name }</h2>
-			@EventHeadingFacts(page)
-		</div>
-	} else {
-		<div class="event-heading" data-shell-facts>
-			@EventDateStub(page.Detail.Item.Start)
-			<div>
-				@EventScheduleNotice(page.Detail.Item.Status)
+			if panel {
+				<h2 style={ transitionStyle("title", page.Detail.Item.ID) }>{ page.Detail.Item.Name }</h2>
+			} else {
 				<h1 style={ transitionStyle("title", page.Detail.Item.ID) }>{ page.Detail.Item.Name }</h1>
-				@EventHeadingFacts(page)
-			</div>
+			}
+			@EventHeadingFacts(page)
+			if (page.Section == "overview" || page.Section == "") && page.Detail.Item.PleaseNote != "" {
+				@EntryNotice(page.Detail.Item.PleaseNote, panel)
+			}
 		</div>
-	}
+	</div>
 }
 
 templ EventHeadingFacts(page EventPage) {
@@ -146,7 +144,9 @@ templ EventHeadingFacts(page EventPage) {
 	if !saleWithdrawn(page.Detail.Item.Status) && page.Detail.Item.Status != "rescheduled" {
 		@EventPriceFacts(page.Detail.Item, page.Detail.Meta.Stale)
 	}
-	<p class="genre-label">{ classificationLabel(page.Detail.Item) }</p>
+	if category := eventCategory(page.Detail.Item); category != "" {
+		<p class="genre-label">{ category }</p>
+	}
 }
 
 templ EventSectionRegion(page EventPage, panel bool) {
@@ -188,6 +188,28 @@ templ EventPrimaryActions(page EventPage) {
 	</div>
 }
 
+templ EntryNotice(text string, panel bool) {
+	<section class="entry-notice" aria-label="Before you go">
+		if panel {
+			<h3>Before you go</h3>
+		} else {
+			<h2>Before you go</h2>
+		}
+		if intro, items := noticeList(text); len(items) > 0 {
+			if intro != "" {
+				<p>{ intro }</p>
+			}
+			<ul class="notice-list">
+				for _, item := range items {
+					<li>{ item }</li>
+				}
+			</ul>
+		} else {
+			<p class="provider-copy">{ text }</p>
+		}
+	</section>
+}
+
 templ EventProvenance(page EventPage) {
 	<details class="event-provenance">
 		<summary>Event source & history</summary>
@@ -223,21 +245,10 @@ templ EventScheduleNotice(status string) {
 templ EventParticipation(page EventPage, noteID string) {
 	<section class="event-participation" aria-labelledby={ noteID + "-heading" }>
 		<h2 id={ noteID + "-heading" } class="sr-only">Your plans</h2>
-		if page.Interests.Enabled || page.Recommendations.Enabled || page.Saves.Reminders || page.Saves.Picks {
+		if page.Interests.Enabled {
 			<div class="event-action-group" data-event-actions>
 				<div class="event-actions">
 					@InterestControl(page.Detail.Item.ID, page.Detail.Item.Name, page.Interests, page.ActionReturnURL)
-					@button.Button(button.Props{Href: recommendURL(page), Variant: button.VariantOutline, Class: "button-quiet", Attributes: templ.Attributes{"data-panel-link": true, "data-recommend-intent": true, "hidden": page.Section == "community"}}) {
-						@layouts.Icon("community")
-						<span>Recommend</span>
-					}
-					@ReminderControl(page.Detail.Item.ID, page.Detail.Item.Name, page.Saves)
-					if page.Saves.Picks {
-						@button.Button(button.Props{Href: NewPickURL(page.Detail.Item.ID, ""), Variant: button.VariantOutline, Class: "button-quiet"}) {
-							@layouts.Icon("send")
-							<span>Pick for a friend</span>
-						}
-					}
 				</div>
 				@InterestFeedback()
 			</div>
@@ -246,22 +257,44 @@ templ EventParticipation(page EventPage, noteID string) {
 		@AttendanceControl(page.Detail.Item, page.Interests, page.ActionReturnURL, sectionURL(page, "discussion"))
 		for _, plan := range page.SameNight {
 			<p data-same-night>
-				<strong>You’re also going to { plan.Event.Name } that night.</strong>
-				if clock, known := eventClock(plan.Event.Start); known {
-					{ clock.Format("3:04 PM") }
+				if page.Interests.States[page.Detail.Item.ID].Stage == interests.StageGoing {
+					<strong>You’re also going to { plan.Event.Name } that night.</strong>
 				} else {
-					Time to be announced
+					<strong>You’re going to { plan.Event.Name } that night.</strong>
 				}
-				· { venueLabel(plan.Event) }
+				<span>
+					if clock, known := eventClock(plan.Event.Start); known {
+						{ clock.Format("3:04 PM") }
+					} else {
+						Time to be announced
+					}
+					· { venueLabel(plan.Event) }
+				</span>
+				<small>Only you can see this.</small>
 			</p>
 		}
-		<p id={ noteID } class="participation-note">
-			if page.Saves.Enabled {
-				Saves and reminders are private. Interest counts are public; your name appears only if you choose Public, and Going and Went follow that choice. Recommendations are public; a pick goes privately to one friend. Going and Went are self-reported; none of these reserve tickets or confirm attendance.
-			} else {
-				Saving and Interested require accounts to be enabled.
-			}
-		</p>
+		if page.Saves.Picks || (page.Saves.Enabled && page.Saves.SignedIn && page.Saves.Error == "" && page.Saves.Reminders) {
+			<details class="account-more secondary-plan-actions">
+				<summary>More actions</summary>
+				<div class="event-actions">
+					@ReminderControl(page.Detail.Item.ID, page.Detail.Item.Name, page.Saves)
+					if page.Saves.Picks {
+						@button.Button(button.Props{Href: NewPickURL(page.Detail.Item.ID, ""), Variant: button.VariantOutline, Class: "button-quiet"}) {
+							@layouts.Icon("send")
+							<span>Pick for a friend</span>
+						}
+					}
+				</div>
+			</details>
+		}
+		if page.Saves.Enabled {
+			<details class="plan-privacy">
+				<summary>Who can see this?</summary>
+				<p id={ noteID } class="participation-note">Only you see your saves, reminders, and same-night heads-up. Interest counts are public; your name appears only if you choose Public, and Going and Went follow that choice. Recommendations are public; a pick goes privately to one friend. Going and Went are self-reported; none of these reserve tickets or confirm attendance.</p>
+			</details>
+		} else {
+			<p id={ noteID } class="participation-note">Saving and Interested require accounts to be enabled.</p>
+		}
 	</section>
 }
 
@@ -331,21 +364,7 @@ templ EventSectionContent(page EventPage) {
 						</details>
 					}
 				}
-				if page.Detail.Item.PleaseNote != "" {
-					<h3>Before you go</h3>
-					if intro, items := noticeList(page.Detail.Item.PleaseNote); len(items) > 0 {
-						if intro != "" {
-							<p>{ intro }</p>
-						}
-						<ul class="notice-list">
-							for _, item := range items {
-								<li>{ item }</li>
-							}
-						</ul>
-					} else {
-						<p class="provider-copy">{ page.Detail.Item.PleaseNote }</p>
-					}
-				}
+
 		}
 	</section>
 }
@@ -433,8 +452,8 @@ templ TicketAction(event models.Event, stale bool) {
 			}
 		} else {
 			@button.Button(button.Props{Href: event.Source.URL, Class: "action ticket-link"}) {
-			// The provider stays in the accessible name when a narrow action bar hides it.
-			<span>Tickets<span class="ticket-provider">{ " on Ticketmaster" }</span>
+			// Keep the provider visible before the viewer leaves Ticketopia.
+			<span><span class="ticket-prefix">{ "Tickets on " }</span><span class="ticket-provider">Ticketmaster</span>
 				// The price that decides the click rides on the action itself.
 				if from := fromPriceLabel(event.PriceRanges); from != "" {
 					<span class="ticket-from">{ " · " + from }</span>

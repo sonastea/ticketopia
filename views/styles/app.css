@@ -408,7 +408,6 @@ fieldset.connect-permissions > label { align-items: start; }
   --text-empty-display: clamp(1.375rem, 1.2rem + .75vw, 1.75rem);
   --text-event-heading: clamp(1.5rem, 1.125rem + 1.63vw, 1.75rem);
   --space-reply-indent: clamp(.5rem, .125rem + 1.875vw, 1.25rem);
-  --space-hero-inset: clamp(.5rem, .125rem + 1.875vw, 2rem);
   --space-page-block: clamp(1.25rem, .5rem + 3.75vw, 2rem);
   --space-page-inline: clamp(1rem, .17rem + 4.17vw, 2rem);
   /* Resolved against the results container where rows place artwork beside facts. */
@@ -2608,15 +2607,13 @@ html:has(.filter-sheet:modal) {
   background: var(--brand-soft);
 }
 
-.context-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: start;
-  gap: .5rem 1.25rem;
-  margin-block: .5rem .75rem;
+.context-toolbar .context-back { margin-inline-end: auto; }
+.context-toolbar .open-event { color: var(--brand); }
+@media (max-width: 61.999rem) {
+  .context-toolbar .context-back { flex: 1 1 0; min-inline-size: 0; justify-content: start; }
 }
-.context-tools .open-event { margin-block-start: 0; }
-.event-primary-actions { margin-block: .75rem 1.5rem; }
+.event-primary-actions { margin-block: .75rem 1rem; }
+.event-primary-actions .ticket-provider { display: inline-block; max-inline-size: 100%; }
 .event-primary-actions .ticket-link { inline-size: auto; flex: 1 1 16rem; margin-block-start: 0; }
 @media (min-width: 62rem) {
   .event-primary-actions .ticket-link { max-inline-size: min(100%, 28rem); }
@@ -2628,31 +2625,52 @@ html:has(.filter-sheet:modal) {
 @media (min-width: 62rem) {
   .has-selection .event-row[data-selected="true"] .event-action-group { display: none; }
 }
-/* A wide artwork band leads; identity facts sit on a surface tinted by the
-   artwork's stored colour (inline --event-tint), or the brand hue without one.
-   Tints share a fixed lightness, so the 18% mix keeps every fact at AA. */
+/* The facts lead at every size. Artwork takes the trailing space only when
+   there is room; without it the header collapses to the facts alone. */
 .event-identity {
   --event-tint: var(--brand-tint);
-  display: grid;
-}
-.event-identity > .event-image { aspect-ratio: 2 / 1; max-block-size: 22rem; }
-/* Without artwork there's no band for the identity card to overlap; the
-   tinted card leads on its own. */
-.event-identity > .event-image:not(:has(> img:not([hidden]))) { display: none; }
-.event-identity > .event-image:not(:has(> img:not([hidden]))) + .event-heading { margin: 0; }
-.event-identity > .event-heading {
-  position: relative;
-  margin-block: -2.5rem 0;
-  margin-inline: var(--space-hero-inset);
-  padding: 1.25rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-block: 1px solid var(--line);
   background: color-mix(in oklch, var(--event-tint) 18%, var(--surface));
+}
+.event-identity > .event-image { flex: 0 1 14rem; aspect-ratio: 2 / 1; }
+:is(.event-identity, .context-inner [data-section-body]) > .event-image:not(:has(> img:not([hidden]))) { display: none; }
+.event-identity > .event-heading {
+  flex: 1 1 24rem;
+  margin: 0;
 }
 .context-inner [data-section-body] > .event-image { max-block-size: 16rem; margin-block-start: 1rem; }
 /* Plans sit directly under Tickets and Save, as one cluster of actions. */
+.entry-notice { max-inline-size: 70ch; margin-block-start: .5rem; }
+.entry-notice :is(h2, h3) { font-size: .9375rem; font-weight: 700; margin-block-end: .25rem; }
+.entry-notice p { font-size: .9375rem; }
+.secondary-plan-actions:not(:has(.event-actions a:not([hidden]))) { display: none; }
 .event-participation { padding-block: 0 .25rem; }
 .event-participation .participation-note { max-inline-size: 75ch; margin-block-end: 0; }
+.event-participation [data-same-night] {
+  margin-block: .75rem .25rem;
+  padding-inline-start: .75rem;
+  border-inline-start: 2px solid var(--line);
+}
+.event-participation [data-same-night] :is(span, small) {
+  display: block;
+  color: var(--muted-warm);
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+}
+.plan-privacy summary {
+  inline-size: fit-content;
+  min-block-size: 2.75rem;
+  padding-block: .75rem;
+  cursor: pointer;
+  color: var(--brand);
+  font-size: .875rem;
+}
+.plan-privacy summary:active { background: var(--brand-soft); }
 /* Counts and other list metadata: quiet, but not an explanatory note. */
 .list-meta { color: var(--muted-warm); font-size: .875rem; font-variant-numeric: tabular-nums; }
 .event-provenance { border-block-start: 1px solid var(--line); margin-block-start: 1rem; padding-block: .75rem; color: var(--muted-warm); font-size: .875rem; }
@@ -2674,9 +2692,6 @@ html:has(.filter-sheet:modal) {
 .context-thread .discussion-reply-composer { margin-block-start: 1.5rem; }
 .discussion-list .recommendation-copy > .text-link { display: flex; align-items: center; min-block-size: 2.75rem; }
 
-.open-event {
-  margin-block-start: .5rem;
-}
 
 /* The current tab's indicator is its own .tab-mark element, painted beneath
    the tab labels, so it can slide between tabs (app.js in place, view
@@ -2841,7 +2856,7 @@ html:has(.filter-sheet:modal) {
   white-space: pre-line;
 }
 
-.event-section .notice-list {
+.notice-list {
   display: grid;
   gap: .375rem;
   max-inline-size: 70ch;
@@ -3849,65 +3864,42 @@ html:has(.filter-sheet:modal) {
   .has-selection .event-context {
     display: block;
   }
-  .context-tools { display: none; }
+  .context-toolbar .open-event { display: none; }
   .has-selection .event-context .event-image {
     max-block-size: 16rem;
   }
-  /* On Overview, Tickets and Save become a sticky bar above the floating
-     navigation, aligned with its edges. Questions & tips and Recommendations
-     keep them in the header so reading and writing get the full height. It stays in normal flow: ordered last in the article, it
-     sticks while the event scrolls and settles at the end. JavaScript only
-     refines the nav height. Short or text-enlarged viewports keep the actions
-     in place instead: media rem ignores enlarged page text, so JavaScript also
-     flags viewports under 32 actual rem. */
-  @media (min-height: 32rem) {
-    :root:not([data-short-viewport]) .event-page:has([data-section="overview"]) .event-main { display: flex; flex-direction: column; }
-    :root:not([data-short-viewport]) .event-page:has([data-section="overview"]) .event-primary-actions { display: contents; }
-    :root:not([data-short-viewport]) .event-page:has([data-section="overview"]) .event-primary-actions > .event-action-group {
-      order: 1;
-      position: sticky;
-      z-index: 15;
-      inset-block-end: calc(var(--bottom-nav-block-size, 4.25rem) + var(--nav-float-gap) + .5rem);
-      margin-block: 1rem 0;
-      margin-inline: calc(.75rem - var(--page-gutter));
-      padding: .75rem;
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      background: var(--surface);
+  /* Inline ticket controls leave the section links clear of a second bar.
+     On narrow phones the price already appears just above the action. */
+  .event-primary-actions > .event-action-group { container: event-actions / inline-size; }
+  @container event-actions (max-width: 27rem) {
+    .event-primary-actions .ticket-from {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: clip;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
-    @media (max-width: 23rem) {
-      :root:not([data-short-viewport]) .event-page:has([data-section="overview"]) .event-primary-actions > .event-action-group { margin-inline: calc(.5rem - var(--page-gutter)); }
-    }
-    :root:not([data-short-viewport]) .event-page:has([data-section="overview"]) .event-primary-actions .event-actions { align-items: center; }
-    /* One row: Tickets grows from its content beside Save. Narrow bars drop the
-       visible provider (still in the accessible name); enlarged text wraps. */
-    :root:not([data-short-viewport]) .event-page:has([data-section="overview"]) .event-primary-actions > .event-action-group { container: event-actions / inline-size; }
-    :root:not([data-short-viewport]) .event-page:has([data-section="overview"]) .event-primary-actions .ticket-link { flex: 1 1 auto; }
-    /* The price joins the provider below the width where Tickets, price and
-       Save share one row; both stay in the accessible name. */
-    @container event-actions (max-width: 24rem) {
-      :root:not([data-short-viewport]) .event-page:has([data-section="overview"]) .event-primary-actions .ticket-from {
-        position: absolute;
-        inline-size: 1px;
-        block-size: 1px;
-        overflow: clip;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-    }
-    @container event-actions (max-width: 26rem) {
-      :root:not([data-short-viewport]) .event-page:has([data-section="overview"]) .event-primary-actions .ticket-provider {
-        position: absolute;
-        inline-size: 1px;
-        block-size: 1px;
-        overflow: clip;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-    }
-    html:not([data-short-viewport]):has(.event-page [data-section="overview"]) {
-      scroll-padding-block-end: calc(var(--bottom-nav-block-size, 4.5rem) + var(--nav-float-gap) + 6rem);
-    }
+  }
+}
+
+/* Event section links stay clear of the app navigation on phones. */
+@media (max-width: 61.999rem) {
+  html:has(.event-main, .has-selection) { scroll-padding-block-end: 1rem; }
+  :root:has(.event-main, .has-selection) .bottom-nav { position: static; }
+  html:is([data-short-viewport], [data-tall-bottom-nav]):has(.event-main, .has-selection) {
+    scroll-padding-block: 1rem;
+  }
+  :root:is([data-short-viewport], [data-tall-bottom-nav]):has(.event-main, .has-selection) .compact-header {
+    position: static;
+    translate: none;
+  }
+}
+@media (max-width: 61.999rem) and (height < 40rem) {
+  html:has(.event-main, .has-selection) { scroll-padding-block: 1rem; }
+  :root:has(.event-main, .has-selection) .compact-header {
+    position: static;
+    translate: none;
   }
 }
 
@@ -4094,16 +4086,14 @@ html:has(.filter-sheet:modal) {
         .compact-header > .brand { font-size: min(1.25rem, 6.25vw); }
       }
       /* Scrolling down tucks the floating navigation below the screen edge;
-         any upward scroll, or focus inside it, brings it back. The event
-         action bar lowers its sticky offset into the freed space, which leaves
-         it alone once it has settled in flow. Browsers without scroll-direction
+         any upward scroll, or focus inside it, brings it back. Browsers without scroll-direction
          queries keep the navigation in place. */
       html { container: page-scroll / scroll-state; }
       .bottom-nav { transition: translate 220ms var(--ease-standard); }
-      .event-page .event-primary-actions > .event-action-group { transition: inset-block-end 220ms var(--ease-standard); }
-      @container page-scroll scroll-state(scrolled: bottom) {
-        .bottom-nav:not(:focus-within) { translate: 0 calc(100% + var(--nav-float-gap) + .5rem); }
-        :root:not([data-short-viewport]) .event-page:has([data-section="overview"]) .event-primary-actions > .event-action-group:not(:focus-within) { inset-block-end: var(--nav-float-gap); }
+      @media (min-height: 40rem) {
+        @container page-scroll scroll-state(scrolled: bottom) {
+          :root:not([data-short-viewport], [data-tall-bottom-nav]):not(:has(.event-main, .has-selection)) .bottom-nav:not(:focus-within) { translate: 0 calc(100% + var(--nav-float-gap) + .5rem); }
+        }
       }
     }
   }
@@ -5481,7 +5471,6 @@ details.composer-card > .composer-form { padding: 1.125rem; }
 }
 
 /* The preview's way to the full page is the action bar's ghost companion. */
-.context-tools .open-event { margin-inline-start: -.75rem; color: var(--brand); }
 
 .pull-quote { display: grid; gap: .75rem; margin-block: 1rem; margin-inline: 0; }
 .community-recommenders .pull-quote { margin: 0; }

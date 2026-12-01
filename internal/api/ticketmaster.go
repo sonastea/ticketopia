@@ -261,7 +261,9 @@ func (a *api) retrieveEventsHandler(c echo.Context) error {
 			_, page.SelectionError = errorMessage(selectionErr)
 		} else {
 			page.Selected = &detail
-			community := home.EventPage{Detail: detail}
+			community := home.EventPage{Detail: detail, Interests: page.Interests}
+			a.loadSameNight(c, &community)
+			page.SameNight = community.SameNight
 			community.Recommendations.Enabled = a.recommendationsEnabled()
 			if page.Section == "community" || page.Thread != nil {
 				a.loadEventCommunity(c, &community)

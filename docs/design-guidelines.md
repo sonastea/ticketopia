@@ -161,8 +161,8 @@ Interest editing stays behind **Change visibility** beside the count, with only 
 editor open at a time. Saving closes the editor. Confirmed controls provide success
 feedback rather than persistent status paragraphs; pending/success announcements
 remain available to assistive technology, and errors are single, dismissible, and
-cleared by retry or a new action. Secondary **Recommend** opens a native disclosure
-composer in Community and explains public attribution before publishing. Authors
+cleared by retry or a new action. **Write a recommendation** opens a native disclosure
+in Recommendations and explains public attribution before publishing. Authors
 can edit or withdraw without changing Save/Interested; reasons are optional and
 bounded. Confirmed writes close the editor and restore focus; failed writes retain
 drafts, including native session/CSRF recovery. See [recommendations](event-recommendations.md).
@@ -183,8 +183,8 @@ Dedicated pages and discovery context share one set of real section links:
 **Overview**, **Questions & tips**, and **Recommendations**, with ordinary
 navigation semantics rather than partial ARIA tabs. Overview exposes the supplied
 description, venue address, and Before you go notices. Tickets and private Save
-precede artwork and long content. Interested, Recommend, and eligible reminder
-settings follow directly as one plans group, with a single privacy line, before
+precede long content. Interested, attendance, same-night plans, and eligible reminder
+settings follow directly as one plans group, with a native privacy disclosure, before
 the section tabs; a public sale shows in the identity facts only while it is
 still ahead.
 **Event source & history** is a secondary native disclosure. Stale-data warnings

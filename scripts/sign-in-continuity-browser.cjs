@@ -129,8 +129,9 @@ fs.mkdirSync(out, { recursive: true });
         await page.locator('[data-event-shell] .interest-button[aria-pressed="true"]').waitFor();
         check(name + ' explicit Interested confirmed private', (await own('event-interests')).items[0].visibility === 'private');
 
-        // The native Recommend link reaches the same section on both layouts.
-        await page.locator('[data-event-shell] [data-recommend-intent]').click();
+        // Open the recommendation editor through the section on either layout.
+        await page.locator('[data-event-shell] [data-event-section="community"]').click();
+        await page.locator('[data-event-shell] [data-recommendation-editor] > summary').click();
         await page.locator('[data-event-shell] [data-recommendation-editor][open]').waitFor();
         const reason = 'A reason retained through sign-in: ' + name;
         await page.locator('[data-event-shell] textarea[name="reason"]').fill(reason);

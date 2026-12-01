@@ -274,6 +274,7 @@ func (a *api) discussionCollectionPage(c echo.Context) error {
 	}
 	if c.Request().Header.Get("X-Ticketopia-Panel") == "true" {
 		page := home.EventPage{Detail: models.EventDetail{Item: p.Event, Meta: p.Meta}, Section: "discussion", ReturnURL: p.ReturnURL, ActionReturnURL: p.URL, Thread: &p, Saves: a.saveView(c, []string{id}), Interests: a.interestView(c, []string{id})}
+		a.loadSameNight(c, &page)
 		a.loadEventCommunity(c, &page)
 		if c.Request().Header.Get("X-Ticketopia-Section") == "true" {
 			return render(c, status, home.EventSectionResponse(page, true))

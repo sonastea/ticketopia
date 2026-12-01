@@ -1,6 +1,7 @@
 package home
 
 import (
+	"cmp"
 	"fmt"
 	"hash/fnv"
 	"math"
@@ -37,6 +38,7 @@ type SearchPage struct {
 	ReturnURL         string
 	SelectedID        string
 	Selected          *models.EventDetail
+	SameNight         []interests.Item
 	SelectionError    string
 	Section           string
 	Saves             SaveView
@@ -567,13 +569,6 @@ func sectionURL(page EventPage, section string) string {
 func EventActionURL(page EventPage) string {
 	return sectionURL(page, page.Section)
 }
-func recommendURL(page EventPage) string {
-	u, _ := url.Parse(sectionURL(page, "community"))
-	values := u.Query()
-	values.Set("recommend", "true")
-	u.RawQuery = values.Encode()
-	return u.String()
-}
 
 // transitionStyle names an event's artwork or title so cross-document view
 // transitions can carry it between rows, the context panel and the event page.
@@ -661,6 +656,10 @@ func datePart(start models.EventStart, format string) string {
 }
 
 func classificationLabel(event models.Event) string {
+	return cmp.Or(eventCategory(event), "Category not listed")
+}
+
+func eventCategory(event models.Event) string {
 	label := func(classification models.Classification) string {
 		var names []string
 		for _, item := range []*models.NamedID{classification.Segment, classification.Genre} {
@@ -680,7 +679,7 @@ func classificationLabel(event models.Event) string {
 			return value
 		}
 	}
-	return "Category not listed"
+	return ""
 }
 
 func eventIcon(event models.Event) string {
@@ -1109,7 +1108,8 @@ const (
 	artResult     artSlot = iota // result rows and cards
 	artThumb                     // fixed 5.5rem squares (Happening Now)
 	artCollection                // stacked art, 8rem squares or community cards
-	artDetail                    // event page and preview banner
+	artDetail                    // preview banner
+	artHeader                    // compact artwork beside the full event heading
 	artLead                      // Discover's Up next card: full width in lists, half the card grid
 )
 
@@ -1136,6 +1136,7 @@ var artBands = map[artSlot][]artBand{
 	artThumb:      {{"", 5.5, false, 1}},
 	artCollection: {{"42rem", 100, true, 16.0 / 9}, {"", 30, false, 16.0 / 9}},
 	artDetail:     {{"62rem", 100, true, 2}, {"", 50, false, 2}},
+	artHeader:     {{"", 14, false, 2}},
 	// Stacked full width up to 48rem results (about 51rem of viewport), then
 	// the start of a full-row card, at most about 55% of a 120rem workspace.
 	artLead: {{"51rem", 100, true, 16.0 / 9}, {"", 40, false, 16.0 / 9}},
@@ -1151,9 +1152,9 @@ type eventArt struct{ Src, SrcSet, Sizes string }
 func artFor(images []models.Image, slot artSlot) eventArt {
 	// Wide frames (the event banner and Discover's lead card) prefer the
 	// widest crop and a larger fallback.
-	wide := slot == artDetail || slot == artLead
+	wide := slot == artDetail || slot == artLead || slot == artHeader
 	target := 480
-	if wide {
+	if wide && slot != artHeader {
 		target = 1000
 	}
 	crops := map[string][]models.Image{}

@@ -77,7 +77,7 @@ templ Index(page SearchPage) {
 				if page.SelectionError != "" {
 					@PreviewError(page.SelectionError, eventURL(page.SelectedID, page.Section, page.ReturnURL), page.ReturnURL)
 				} else if page.Selected != nil {
-					@EventContext(EventPage{Detail: *page.Selected, Section: page.Section, ReturnURL: page.ReturnURL, Saves: page.Saves, Interests: page.Interests, Participants: page.Participants, ParticipantsError: page.ParticipantsError, Recommendations:page.Recommendations, Discussions:page.Discussions, Thread: page.Thread, ActionReturnURL: page.ActionReturnURL})
+					@EventContext(EventPage{Detail: *page.Selected, SameNight: page.SameNight, Section: page.Section, ReturnURL: page.ReturnURL, Saves: page.Saves, Interests: page.Interests, Participants: page.Participants, ParticipantsError: page.ParticipantsError, Recommendations:page.Recommendations, Discussions:page.Discussions, Thread: page.Thread, ActionReturnURL: page.ActionReturnURL})
 				} else {
 					@EmptyContext()
 				}
