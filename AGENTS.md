@@ -10,6 +10,8 @@
 - Ask only for unresolved decisions that materially affect the outcome, scope
   expansion, or destructive/irreversible actions, production/shared-service changes,
   or credential changes. Do not commit, push, or deploy without authorization.
+- Use Conventional Commits for commit messages: `type(scope): imperative summary`.
+  For example, `test(events): verify same-night privacy after account switches`.
 - Delegate only when the user or applicable instructions explicitly request it.
 
 ## Targeted context

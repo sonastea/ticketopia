@@ -223,6 +223,14 @@ func TestMariaDBInterestBrowserReview(t *testing.T) {
 	runActivityBrowser(t, script)
 }
 
+func TestMariaDBSameNightBrowserReview(t *testing.T) {
+	script := os.Getenv("SAME_NIGHT_BROWSER_SCRIPT")
+	if script == "" {
+		t.Skip("set SAME_NIGHT_BROWSER_SCRIPT for browser verification")
+	}
+	runActivityBrowser(t, script)
+}
+
 func TestMariaDBActionFeedbackBrowserReview(t *testing.T) {
 	script := os.Getenv("ACTION_FEEDBACK_BROWSER_SCRIPT")
 	if script == "" {
@@ -330,6 +338,18 @@ func runActivityBrowser(t *testing.T, script string) {
 		detail.Item.Name = name
 		detail.Item.Images = nil
 		detail.Meta.DataAsOf = now
+		if script == os.Getenv("SAME_NIGHT_BROWSER_SCRIPT") {
+			// Three shows on one announced local date, still open for Going.
+			zone, err := time.LoadLocation(*detail.Item.Start.Timezone)
+			if err != nil {
+				t.Fatal(err)
+			}
+			day := now.In(zone).AddDate(0, 0, 7)
+			start := time.Date(day.Year(), day.Month(), day.Day(), 18+i, 0, 0, 0, zone)
+			detail.Item.Start.DateTime = &start
+			detail.Item.Start.LocalDate = pointer(start.Format(time.DateOnly))
+			detail.Item.Start.LocalTime = pointer(start.Format(time.TimeOnly))
+		}
 		if script == os.Getenv("REMINDER_BROWSER_SCRIPT") {
 			detail.Item.PublicSale.Start = nil
 			if i == 0 {
