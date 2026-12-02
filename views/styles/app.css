@@ -2279,6 +2279,13 @@ html:has(.filter-sheet:modal) {
   font-weight: 750;
 }
 
+.interest-count-privacy {
+  display: block;
+  color: var(--muted-warm);
+  font-size: .8125rem;
+  font-variant-numeric: normal;
+}
+
 /* Scripts hide the count itself at zero; the line (with any Going/Went
    totals, which are zero then too) goes with it. */
 .interest-count:has(> [data-interest-count][hidden]) { display: none; }
@@ -2587,7 +2594,7 @@ html:has(.filter-sheet:modal) {
 
 .context-heading h2 {
   margin-block-end: .75rem;
-  font-size: 1.25rem;
+  font-size: var(--text-event-heading);
 }
 
 .context-heading .event-venue {
@@ -2610,7 +2617,7 @@ html:has(.filter-sheet:modal) {
 .context-toolbar .context-back { margin-inline-end: auto; }
 .context-toolbar .open-event { color: var(--brand); }
 @media (max-width: 61.999rem) {
-  .context-toolbar .context-back { flex: 1 1 0; min-inline-size: 0; justify-content: start; }
+  .context-toolbar .context-back { justify-content: start; }
 }
 .event-primary-actions { margin-block: .75rem 1rem; }
 .event-primary-actions .ticket-provider { display: inline-block; max-inline-size: 100%; }
@@ -2625,38 +2632,66 @@ html:has(.filter-sheet:modal) {
 @media (min-width: 62rem) {
   .has-selection .event-row[data-selected="true"] .event-action-group { display: none; }
 }
-/* The facts lead at every size. Artwork takes the trailing space only when
-   there is room; without it the header collapses to the facts alone. */
+/* The hero pairs artwork with facts only when both fit; otherwise ticket
+   actions come before artwork in both the visual and the reading order. */
 .event-identity {
   --event-tint: var(--brand-tint);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-4);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  isolation: isolate;
+}
+.event-identity::before {
+  content: "";
+  grid-area: 1 / 1 / 2 / -1;
+  z-index: -1;
   border-block: 1px solid var(--line);
   background: color-mix(in oklch, var(--event-tint) 18%, var(--surface));
 }
-.event-identity > .event-image { flex: 0 1 14rem; aspect-ratio: 2 / 1; }
-:is(.event-identity, .context-inner [data-section-body]) > .event-image:not(:has(> img:not([hidden]))) { display: none; }
-.event-identity > .event-heading {
-  flex: 1 1 24rem;
-  margin: 0;
+.event-identity-main {
+  grid-area: 1 / 1;
+  padding: var(--space-4);
 }
+.event-identity > .event-image {
+  aspect-ratio: 2 / 1;
+  max-block-size: 16rem;
+}
+:is(.event-identity, .context-inner [data-section-body]) > .event-image:not(:has(> img:not([hidden]))) { display: none; }
+@container workspace (min-width: 42rem) {
+  .event-identity:has(> .event-image > img:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) 14rem;
+  }
+  .event-identity > .event-primary-actions { grid-column: 1 / -1; }
+  .event-identity > .event-image {
+    grid-area: 1 / 2;
+    align-self: center;
+    inline-size: calc(100% - var(--space-4));
+  }
+}
+.event-identity-main > .event-heading { margin: 0; }
 .context-inner [data-section-body] > .event-image { max-block-size: 16rem; margin-block-start: 1rem; }
-/* Plans sit directly under Tickets and Save, as one cluster of actions. */
-.entry-notice { max-inline-size: 70ch; margin-block-start: .5rem; }
+.entry-notice { max-inline-size: 70ch; margin-block: 0 1rem; }
 .entry-notice :is(h2, h3) { font-size: .9375rem; font-weight: 700; margin-block-end: .25rem; }
 .entry-notice p { font-size: .9375rem; }
 .secondary-plan-actions:not(:has(.event-actions a:not([hidden]))) { display: none; }
-.event-participation { padding-block: 0 .25rem; }
+.secondary-plan-actions:not(:has([data-reminder-id]:not([hidden]))) .plan-reminders,
+.secondary-plan-actions:has([data-reminder-id]:not([hidden])) .plan-picks { display: none; }
+.event-jump {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  padding-block: .375rem;
+  font-size: .875rem;
+}
+:is(#event-sections, #event-plans) { scroll-margin-block-start: .75rem; }
+.event-participation { border-block-start: 1px solid var(--line); padding-block: 1rem .25rem; }
+.event-participation > h2 { font-size: 1.125rem; margin-block-end: .5rem; }
 .event-participation .participation-note { max-inline-size: 75ch; margin-block-end: 0; }
-.event-participation [data-same-night] {
+.event-primary-actions [data-same-night] {
   margin-block: .75rem .25rem;
   padding-inline-start: .75rem;
   border-inline-start: 2px solid var(--line);
 }
-.event-participation [data-same-night] :is(span, small) {
+.event-primary-actions [data-same-night] :is(span, small) {
   display: block;
   color: var(--muted-warm);
   font-size: .875rem;
@@ -2751,9 +2786,10 @@ html:has(.filter-sheet:modal) {
 
 /* All destinations stay visible rather than sliding out of the narrow preview. */
 .event-section-nav {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: .25rem;
+  margin-block-start: 1rem;
   padding: .25rem;
   border: 0;
   border-radius: .75rem;
@@ -2763,14 +2799,22 @@ html:has(.filter-sheet:modal) {
 .event-section-nav a:focus-visible { outline-offset: -3px; }
 
 .event-section-nav a {
+  flex: 1 1 auto;
+  inline-size: min-content;
+  min-inline-size: 2.75rem;
+  max-inline-size: 100%;
   text-align: center;
-  padding-inline: .375rem;
+  padding-inline: clamp(.125rem, 1vi, .375rem);
   border: 1px solid transparent;
   border-radius: .5rem;
   color: var(--muted-warm);
   text-decoration: none;
   font-weight: 650;
   transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), border-color 160ms var(--ease-out);
+}
+.event-section-nav a > :not(.tab-mark) {
+  min-inline-size: 0;
+  text-wrap: balance;
 }
 
 .event-section-nav a[aria-current="page"] {
@@ -2796,6 +2840,19 @@ html:has(.filter-sheet:modal) {
 .event-section-nav a:active {
   background: var(--brand-soft);
   color: var(--brand-active);
+}
+.event-section-status:not(:empty, .sr-only) { margin-block-start: .5rem; }
+.event-section-recovery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem .75rem;
+  margin-block-start: .375rem;
+}
+.event-section-recovery > a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
 }
 
 .context-back, .row-detail-link {
@@ -2858,6 +2915,9 @@ html:has(.filter-sheet:modal) {
   margin-block-start: 1rem;
 }
 
+.event-section .overview-source-note { font-size: .875rem; }
+.event-section :not(h2) + .overview-source-note { margin-block-start: 1.25rem; }
+
 .event-section .button-quiet {
   margin-block-start: 1rem;
 }
@@ -2893,6 +2953,7 @@ html:has(.filter-sheet:modal) {
 
 .event-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: .75rem;
   margin-block-end: 1rem;
@@ -3874,13 +3935,52 @@ html:has(.filter-sheet:modal) {
   .has-selection .event-context {
     display: block;
   }
+  .discovery-workspace.has-selection {
+    padding-inline: min(var(--space-page-inline), 5vi);
+  }
+  .context-inner {
+    padding: clamp(.375rem, 4vi, 1.25rem);
+  }
+  .context-inner .event-heading {
+    margin-block: .5rem;
+    gap: .75rem;
+  }
+  .context-inner .event-heading h2 { margin-block-end: .375rem; }
+  .context-inner .event-summary { margin-block-start: .5rem; }
+  .context-inner .event-section-nav { margin-block-start: .5rem; }
+  .context-toolbar { margin-block-end: .375rem; }
+  .event-page {
+    --page-gutter: min(var(--space-page-inline), 5vi);
+    padding-block-start: .5rem;
+    padding-inline: var(--page-gutter);
+  }
+  .event-toolbar { margin-block-end: .5rem; }
+  .event-identity-main { padding-block: .5rem; padding-inline: .75rem; }
+  .event-identity-main > .event-heading { gap: .75rem; }
+  .event-identity-main .event-heading h1 { margin-block-end: .375rem; }
+  .event-identity-main .event-summary { margin-block-start: .5rem; }
+  .event-identity-main .event-section-nav { margin-block-start: .625rem; }
+  .event-primary-actions { margin-block: .5rem; }
+  .event-primary-actions .entry-notice { margin-block-end: .625rem; }
+  .event-primary-actions .entry-notice p { line-height: 1.5; }
+  .event-section { padding-block-start: 1rem; }
   .context-toolbar .open-event { display: none; }
   .has-selection .event-context .event-image {
     max-block-size: 16rem;
   }
+  .event-main:has(> [data-event-section-region]:is([data-section="discussion"], [data-section="community"])) .event-identity > .event-image {
+    display: none;
+  }
   /* Inline ticket controls leave the section links clear of a second bar.
      On narrow phones the price already appears just above the action. */
   .event-primary-actions > .event-action-group { container: event-actions / inline-size; }
+  .event-primary-actions .ticket-link {
+    flex-basis: 12rem;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: .5rem;
+    padding-inline: .625rem;
+  }
   @container event-actions (max-width: 27rem) {
     .event-primary-actions .ticket-from {
       position: absolute;
@@ -3935,15 +4035,19 @@ html:has(.filter-sheet:modal) {
   .event-heading {
     gap: .65rem;
   }
-  .context-inner {
-    padding: 1rem;
-  }
   .section-nav {
     gap: .65rem;
   }
+  .event-section-nav { gap: .25rem; }
+  .event-section-nav a { padding-inline: .125rem; }
   .section-nav a {
     font-size: .75rem;
   }
+}
+
+/* At enlarged text sizes the decorative stub otherwise takes a whole row. */
+@container workspace (max-width: 13rem) {
+  [data-shell-facts] > .date-marker { display: none; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -4416,7 +4520,7 @@ html:has(.filter-sheet:modal) {
 .composer-prompt > strong { color: var(--ink); font-size: 1rem; font-weight: 750; line-height: 1.35; letter-spacing: -.01em; }
 .composer-prompt > span { color: var(--muted-warm); font-size: .8125rem; font-weight: 500; line-height: 1.45; }
 .composer-chevron { flex: none; inline-size: 1.25rem; block-size: 1.25rem; color: var(--brand); }
-.composer-card[open] .composer-chevron { rotate: 180deg; }
+:is(.composer-card, .discussion-editor, .rec-editor)[open] > summary > .composer-chevron { rotate: 180deg; }
 details.composer-card > .composer-form { padding: 1.125rem; }
 .composer-form { gap: .875rem; }
 .composer-form textarea {
@@ -4457,9 +4561,7 @@ details.composer-card > .composer-form { padding: 1.125rem; }
 .reply-target > figcaption { color: var(--muted-warm); font-size: .8125rem; font-weight: 700; }
 .reply-target > .discussion-body { margin-block: .25rem 0; font-size: .9375rem; }
 
-/* Community section and conversation titles use the display face at full strength. */
-.event-section:has(> .community-panel) > h2,
-.context-activity > .event-section > h2,
+/* The conversation title identifies the thread within a selected event. */
 :is([data-conversation-content], .context-thread) > h2 {
   font-family: var(--font-display);
   font-size: var(--text-section-display);
@@ -4470,7 +4572,7 @@ details.composer-card > .composer-form { padding: 1.125rem; }
 .note-list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin-block: 2rem .875rem; }
 .note-list-head > h3 { margin: 0; font-size: 1rem; letter-spacing: -.01em; }
 /* The count is a pale-plum pill. */
-.event-section .note-list-head > .list-meta {
+.event-section :is(.note-list-head, .event-section-empty) > .list-meta {
   margin: 0;
   padding-block: .1875rem;
   padding-inline: .625rem;
@@ -4481,15 +4583,23 @@ details.composer-card > .composer-form { padding: 1.125rem; }
   font-size: .8125rem;
   font-weight: 650;
 }
-.note-list-head > .list-meta[hidden] { display: none; }
+:is(.note-list-head, .event-section-empty) > .list-meta[hidden] { display: none; }
+.event-public-interest:has(> [data-public-participants]:empty) > :is(h3, [data-public-participants]) { display: none; }
+.event-section-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: .625rem;
+}
+.event-section-empty > .discussion-editor { inline-size: 100%; }
 /* Recommendations lead with people's reasons; writing your own is one
-   compact action at the end of the list heading. Opening it gives the editor
-   the full row beneath the heading, above the list it adds to. */
-.rec-list-head > .rec-write-trigger, .rec-list-head > .rec-editor { margin-inline-start: auto; }
+   compact action next to the count. The open editor takes the full row. */
+.rec-list-head > .event-section-action, .rec-list-head > .rec-editor { margin-inline-start: auto; }
 .rec-editor { min-inline-size: 0; max-inline-size: 100%; }
-.rec-write-trigger > span { min-inline-size: 0; }
-.rec-editor[open] { container-type: inline-size; flex-basis: 100%; margin-inline-start: 0; }
-.rec-write-trigger {
+.event-section-empty > .rec-editor[open] { inline-size: 100%; }
+.rec-editor[open] { container-type: inline-size; }
+.rec-list-head > .rec-editor[open] { flex-basis: 100%; margin-inline-start: 0; }
+.event-section-action {
   max-inline-size: 100%;
   display: inline-flex;
   align-items: center;
@@ -4510,14 +4620,19 @@ details.composer-card > .composer-form { padding: 1.125rem; }
   transition-duration: 160ms;
   transition-timing-function: var(--ease-out);
 }
-.rec-write-trigger::-webkit-details-marker { display: none; }
-.rec-write-trigger .icon { flex: none; inline-size: 1.125rem; block-size: 1.125rem; }
-@media (hover: hover) and (pointer: fine) {
-  .rec-write-trigger:hover { border-color: var(--brand); background: color-mix(in oklch, var(--brand-soft) 45%, var(--surface)); }
+.event-section-action::-webkit-details-marker { display: none; }
+.event-section-action > .composer-chevron { inline-size: 1rem; block-size: 1rem; }
+.event-section-empty .event-section-action {
+  border-color: var(--brand);
+  background: var(--brand-soft);
 }
-.rec-write-trigger:active { background: var(--brand-soft); color: var(--brand-active); }
-.rec-editor[open] > .rec-write-trigger { border-color: var(--brand); background: var(--brand-soft); }
-.rec-editor > .composer-form {
+@media (hover: hover) and (pointer: fine) {
+  .event-section-action:hover { border-color: var(--brand); background: color-mix(in oklch, var(--brand-soft) 45%, var(--surface)); }
+}
+.event-section-action:active { background: var(--brand-soft); color: var(--brand-active); }
+details[open] > .event-section-action { border-color: var(--brand); background: var(--brand-soft); }
+.event-section-empty details[open] > .event-section-action { background: var(--surface); }
+:is(.rec-editor, .event-section-empty > .discussion-editor) > .composer-form {
   margin-block-start: .75rem;
   padding: 1rem;
   border: 1px solid var(--control-line);
@@ -4528,7 +4643,7 @@ details.composer-card > .composer-form { padding: 1.125rem; }
 .rec-audience-more > p, .rec-withdraw > :not(summary) { margin-block: .5rem 0; max-inline-size: 60ch; }
 .rec-withdraw[open] { padding-block-start: .75rem; border-block-start: 1px solid var(--line); }
 @media (forced-colors: active) {
-  .rec-editor[open] > .rec-write-trigger { border-color: Highlight; }
+  details[open] > .event-section-action { border-color: Highlight; }
 }
 /* Questions on the event share one panel, divided by hairlines. */
 .note-list {

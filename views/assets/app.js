@@ -1085,6 +1085,7 @@
   const sectionNames = { overview: 'Overview', discussion: 'Questions & tips', community: 'Recommendations' };
   const sectionHost = () => document.querySelector('[data-event-shell]');
   const sectionRegion = () => sectionHost()?.querySelector('[data-event-section-region]');
+  const sectionStatus = () => sectionHost()?.querySelector('[data-section-status]');
   const revealEventFocus = target => {
     if (!(target instanceof HTMLElement) || target !== document.activeElement || !target.matches(':focus-visible') ||
         !sectionHost()?.contains(target) || matchMedia('(min-width: 62rem)').matches) return;
@@ -1180,15 +1181,18 @@
     attempt();
   };
   const sectionError = (region, section, url, next, retry, retain) => {
-    const message = region.querySelector('[data-section-status]');
+    const message = sectionStatus();
     message.classList.remove('sr-only');
-    message.replaceChildren(document.createTextNode(sectionNames[section] + ' could not be loaded.' + (retain ? ' Still showing ' + sectionNames[region.dataset.section] + '. ' : ' ')));
+    message.textContent = sectionNames[section] + ' didn’t load.' + (retain ? ' Still showing ' + sectionNames[region.dataset.section] + '.' : '');
     const button = document.createElement('button');
     button.type = 'button'; button.className = 'button-quiet'; button.textContent = 'Retry';
     button.dataset.sectionRetry = ''; button.addEventListener('click', retry);
     const link = document.createElement('a');
     link.href = url.href; link.className = 'text-link'; link.textContent = 'Open ' + sectionNames[section];
-    message.append(button, document.createTextNode(' '), link);
+    const actions = document.createElement('span');
+    actions.className = 'event-section-recovery';
+    actions.append(button, link);
+    message.append(actions);
     if (!retain) {
       region.querySelector('[data-section-body]').replaceChildren();
       region.dataset.section = section;
@@ -1217,6 +1221,18 @@
   // link rather than trusting document.activeElement.
   let clickedSection = null;
   document.addEventListener('click', event => { clickedSection = event.target.closest?.('[data-event-section]') || null; }, true);
+  document.addEventListener('click', event => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const jump = event.target.closest?.('[data-event-jump]');
+    if (!jump) return;
+    const target = document.getElementById(jump.hash.slice(1));
+    if (!target) return;
+    // A reading shortcut should not add a step to section or results history.
+    event.preventDefault();
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'start' });
+    revealEventFocus(target);
+  });
   const selectionParams = ['selected_event', 'section', 'recommend', 'selected_thread', 'reply_to', 'discussion_cursor', 'discussion_post', 'discussion_from'];
   const selectionHistoryURL = next => {
     if (!workspace) return next;
@@ -1236,13 +1252,14 @@
     const section = url.pathname.includes('/discussions') ? 'discussion' : url.searchParams.get('section') || 'overview';
     const panel = region.dataset.presentation === 'context';
     const activated = clickedSection?.isConnected ? clickedSection : document.activeElement;
+    const retryHadFocus = activated?.matches('[data-section-retry]') && activated === document.activeElement;
     clickedSection = null;
     const saved = !push && !confirmation && history.state?.ticketopiaSection?.url === location.href ? history.state.ticketopiaSection : null;
     request?.abort();
     const turn = ++generation;
     if (!force && push && region.dataset.section === section && !region.dataset.sectionThread && !url.pathname.includes('/discussions') && !region.querySelector('[data-section-retry]') && (!recommend || new URL(location.href).searchParams.get('recommend') === 'true')) {
       region.removeAttribute('aria-busy');
-      region.querySelector('[data-section-status]').textContent = '';
+      sectionStatus().textContent = '';
       if (recommend) openRecommendation(host);
       return;
     }
@@ -1253,11 +1270,17 @@
     request = new AbortController();
     const currentRequest = request;
     const timeout = setTimeout(() => currentRequest.abort(), 12000);
-    const message = region.querySelector('[data-section-status]');
+    const message = sectionStatus();
     const previousSection = region.dataset.section;
     message.classList.remove('sr-only');
     // A write's confirmation was already announced by the form; stay quiet.
-    message.textContent = confirmation ? '' : 'Loading ' + sectionNames[section] + '. Still showing ' + sectionNames[previousSection] + '.';
+    const retained = region.querySelector('[data-section-body]').firstElementChild;
+    const context = retained ? ' Still showing ' + sectionNames[previousSection] + '.' : '';
+    message.textContent = confirmation ? '' : 'Loading ' + sectionNames[section] + '.' + context;
+    if (retryHadFocus) {
+      message.tabIndex = -1;
+      message.focus({ preventScroll: true });
+    }
     region.setAttribute('aria-busy', 'true');
     try {
       const headers = { 'X-Ticketopia-Section': 'true' };
@@ -1327,7 +1350,12 @@
       message.textContent = confirmation ? '' : sectionNames[section] + ' loaded.';
       await new Promise(resolve => requestAnimationFrame(() => {
         if (turn !== generation) { resolve(); return; }
-        if (saved) {
+        if (retryHadFocus && document.activeElement !== message) {
+          rememberSection();
+          resolve();
+          return;
+        }
+        if (saved && !retryHadFocus) {
           const context = document.getElementById('event-context');
           if (context) context.scrollTop = saved.scroll;
           scrollTo(0, saved.documentScroll);
@@ -1375,12 +1403,18 @@
           if (rect.bottom < bounds.top || rect.top > bounds.bottom) nav.scrollIntoView({ block: 'nearest' });
           if (push) revealEventFocus(document.activeElement);
         }
+        if (retryHadFocus && document.activeElement === message) {
+          const current = host.querySelector('.event-section-nav [aria-current="page"]');
+          current?.focus({ preventScroll: true });
+          revealEventFocus(current);
+        }
         rememberSection();
         resolve();
       }));
     } catch {
       if (turn !== generation || !host.isConnected) return;
       sectionError(region, section, url, next, () => switchSection(url, next, push, recommend, confirmation, true), push || Boolean(confirmation));
+      if (retryHadFocus && document.activeElement === message) message.querySelector('[data-section-retry]')?.focus();
     } finally {
       clearTimeout(timeout);
       if (turn === generation) region.removeAttribute('aria-busy');

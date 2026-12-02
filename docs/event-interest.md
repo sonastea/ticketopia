@@ -79,8 +79,8 @@ Ordinary CSRF-protected POST forms work without JavaScript. Sign-in resumes loca
 event/filter/interest-collection context, but never writes through a GET. Enhanced
 writes retain discovery selection, filters, loaded results and focus, synchronize
 visible row/preview controls, and use the confirmed button/count as success feedback.
-One Private/Public label on the button avoids repeated state text. Counts use a
-readable, emphasized number; the compact **Change visibility** disclosure opens
+One Private/Public label on the button avoids repeated state text. Positive counts
+note that they can include private choices. The compact **Change visibility** disclosure opens
 the form only when needed, with one editor open at a time. Successful visibility
 changes close the editor and restore focus to its summary. Pending/success outcomes
 are announced to assistive technology without adding persistent visual messages;
@@ -89,7 +89,9 @@ slow writes also show a spinner, and dropped connections use the shared
 Errors remain visible near the action until dismissed, retried, or replaced by a
 new action; at most one interest error is shown at a time. Dismissal restores focus
 to the action. Failed writes retain the last confirmed selected state. Browser-history
-restoration revalidates choices and credentials in bounded batches.
+restoration revalidates choices and credentials in bounded batches. In the event
+view, an empty **Public participants** list stays hidden, and its refresh
+announces updates and failures to assistive technology.
 
 The own collection is newest-first, paginated, and separate from private category
 preferences on the same page. Detail links retain the collection cursor for return;

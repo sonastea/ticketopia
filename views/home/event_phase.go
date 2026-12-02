@@ -37,14 +37,3 @@ var composerStarters = map[EventPhase][]string{
 		"What would you do differently next time?",
 	},
 }
-
-// phaseEmpty is the empty Questions & tips line for each phase.
-func phaseEmpty(p EventPhase) string {
-	switch p {
-	case PhaseToday:
-		return "No questions or tips yet. Heading there tonight? Share a tip, or ask what you'd like to know."
-	case PhaseAfter:
-		return "No questions or tips yet. How was it? Share something that helps the next visitor."
-	}
-	return "No questions or tips yet. First time at this venue? Ask what you'd like to know before you go, or share something that would help others."
-}

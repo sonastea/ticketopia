@@ -17,39 +17,52 @@ templ discussionPanelContent(event string, v DiscussionView, returnURL string) {
 	if !v.Enabled {
 		<p class="field-note">Discussions require accounts to be enabled on this server.</p>
 	} else {
-		if v.ViewerID!="" {
+		{{ form := DiscussionForm{EventID: event, Action: "create", Key: v.Key, ReturnURL: returnURL, CSRF: v.CSRF, ViewerID: v.ViewerID, Phase: v.Phase} }}
+		if v.first(returnURL) {
+			<div class="event-section-empty">
+				<p>
+					if len(v.VenueTips) > 0 {
+						No questions or tips for this event yet.
+					} else {
+						No questions or tips yet.
+					}
+					if v.ViewerID == "" {
+						{ " Posts are public." }
+					}
+				</p>
+				if v.ViewerID != "" {
+					<details class="discussion-editor">
+						<summary class="event-section-action">
+							<span>Ask a question or share a tip</span>
+							@layouts.IconClass("chevron", "icon composer-chevron")
+						</summary>
+						@DiscussionComposer(form, "Your question or tip", "Post question or tip")
+					</details>
+				} else {
+					<a href={ templ.URL(signInURL(returnURL)) } class="event-section-action">Sign in to ask or share a tip</a>
+				}
+			</div>
+		} else if v.ViewerID!="" {
 			<details class="composer-card discussion-editor">
 				<summary aria-labelledby={ "question-composer-title-" + event } aria-describedby={ "question-composer-note-" + event }>
 					@ComposerBadge("community")
 					<span class="composer-prompt">
-						if v.first(returnURL) {
-							<strong id={ "question-composer-title-" + event }>Ask the first question or share a tip</strong>
-						} else {
-							<strong id={ "question-composer-title-" + event }>Ask a question or share a tip</strong>
-						}
+						<strong id={ "question-composer-title-" + event }>Ask a question or share a tip</strong>
 						<span id={ "question-composer-note-" + event }>Public questions and practical tips. Replies arrive over time; this isn't live chat.</span>
 					</span>
 					@layouts.IconClass("chevron", "icon composer-chevron")
 				</summary>
-				@DiscussionComposer(DiscussionForm{EventID: event, Action: "create", Key: v.Key, ReturnURL: returnURL, CSRF: v.CSRF, ViewerID: v.ViewerID, Phase: v.Phase}, "Your question or tip", "Post question or tip")
+				@DiscussionComposer(form, "Your question or tip", "Post question or tip")
 			</details>
 		} else {
 			<div class="composer-card composer-invite">
 				@ComposerBadge("community")
 				<p class="composer-prompt">
-					if v.first(returnURL) {
-						<strong>Ask the first question or share a tip</strong>
-					} else {
-						<strong>Ask a question or share a tip</strong>
-					}
+					<strong>Ask a question or share a tip</strong>
 					<span>Public questions and practical tips. Replies arrive over time; this isn't live chat.</span>
 				</p>
 				@button.Button(button.Props{Href: signInURL(returnURL), Variant: button.VariantOutline, Class: "action action-secondary"}) {
-					if v.first(returnURL) {
-						Sign in to ask the first question
-					} else {
-						Sign in to join the discussion
-					}
+					Sign in to join the discussion
 				}
 			</div>
 		}
@@ -63,7 +76,7 @@ templ discussionPanelContent(event string, v DiscussionView, returnURL string) {
 					<p class="list-meta"><strong>{ fmt.Sprint(v.List.Count) }</strong> visible</p>
 				</div>
 			}
-			@DiscussionRoots(v.List, listContext{Place: inEvent, EventID: event, FirstPage: discussionLaterPage(returnURL), Phase: v.Phase}, returnURL)
+			@DiscussionRoots(v.List, listContext{Place: inEvent, EventID: event, FirstPage: discussionLaterPage(returnURL)}, returnURL)
 			if v.List.NextCursor!=nil {
 				<a href={ templ.URL(ThreadURL(event, "", DiscussionOrigin(returnURL))) } class="text-link" data-thread-link>See all conversations</a>
 			}
@@ -85,8 +98,6 @@ templ DiscussionRoots(list discussions.List, c listContext, returnURL string) {
 		} else if c.FirstPage!="" {
 			<p class="field-note">No more conversations on this page.</p>
 			<a href={ templ.URL(c.FirstPage) } class="text-link" data-thread-link>Back to the newest conversations</a>
-		} else {
-			<p>{ phaseEmpty(c.Phase) }</p>
 		}
 	} else if !c.showsEvent() {
 		// On the event itself, each question or tip is a note whose replies
@@ -349,15 +360,16 @@ templ DiscussionMetadata(f DiscussionForm) {
 }
 
 templ DiscussionComposer(f DiscussionForm, fieldLabel, submitLabel string) {
+	{{ audienceID := "discussion-audience-" + f.draftScope() }}
 	<form action="/discussion-actions" method="post" class="account-form composer-form discussion-composer" data-discussion-form data-discussion-draft={ f.draftScope() }>
 		@DiscussionMetadata(f)
-		<p class="field-note composer-audience">
+		<p id={ audienceID } class="field-note composer-audience">
 			if f.ParentID!="" {
 				Replying to the selected contribution; each reply target keeps its own draft.
 			}
 			Your display name, profile link and post are public, even if your interest is private. Keep it relevant and respectful, and don't share private details.
 		</p>
-		<label class="field">{ fieldLabel } <span>(up to 4000 characters)</span><textarea name="body" rows="4" maxlength="4000" required>{ f.Body }</textarea></label>
+		<label class="field">{ fieldLabel } <span>(up to 4000 characters)</span><textarea name="body" rows="4" maxlength="4000" required aria-describedby={ audienceID }>{ f.Body }</textarea></label>
 		if f.startsThread() {
 			@ComposerStarters(f.Phase)
 		}

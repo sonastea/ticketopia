@@ -535,7 +535,7 @@ func TestDiscoverHistoryCurrentPrivateStateCSRFAndBatches(t *testing.T) {
 					t.Fatal("selected restored event has stale or missing interest CSRF")
 				}
 			}
-		} else if len(saves.batches) != 0 || strings.Contains(w.Body.String(), csrf) || strings.Contains(w.Body.String(), `data-saved="true"`) || !strings.Contains(w.Body.String(), "Sign in to save") || !strings.Contains(w.Body.String(), "Sign in for Interested") {
+		} else if len(saves.batches) != 0 || strings.Contains(w.Body.String(), csrf) || strings.Contains(w.Body.String(), `data-saved="true"`) || !strings.Contains(w.Body.String(), "Sign in to save") || !strings.Contains(w.Body.String(), "Sign in to mark as interested") {
 			t.Fatal("anonymous restore reused private controls or read private saves")
 		}
 		for _, got := range choices.owners {

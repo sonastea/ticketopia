@@ -31,9 +31,9 @@ and does not migrate the running development database.
 ## Publish, edit, and withdraw
 
 - Open an event or preview, then choose **Recommendations**.
-  The Recommendations section leads with the public recommendations; **Write a
-  recommendation** (**Edit your recommendation** once you have one) sits beside
-  the list heading as a native disclosure. Your own recommendation is marked **You**.
+  With no recommendations, the section notes that posting is public. **Write a
+  recommendation** (**Edit your recommendation** once you have one) opens the form
+  inline. Your own recommendation is marked **You**.
 - Beside **Publish recommendation** the form says it is public with your name and
   profile link; **Where it appears** adds that it shows on the event, in Community
   and on your profile, and that private interest does **not** hide it.

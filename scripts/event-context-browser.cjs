@@ -23,7 +23,8 @@ const check = (name, value) => {assert.ok(value, name); report.checks.push(name)
       ['desktop', 1440, 900, false], ['short-desktop', 1440, 600, false],
       ['wide', 1920, 1080, false], ['tablet', 1024, 900, false],
       ['compact-tablet', 768, 900, false], ['phone', 390, 844, false],
-      ['small-phone', 320, 844, false], ['enlarged', 390, 844, true],
+       ['small-phone', 320, 844, false], ['enlarged', 390, 844, true],
+       ['enlarged-small', 320, 568, true],
     ]) {
       await page.setViewportSize({width, height});
       await page.goto(base + '/');
@@ -41,6 +42,25 @@ const check = (name, value) => {assert.ok(value, name); report.checks.push(name)
       check(name + ': one complete compact view', await panel.locator('.open-event').isVisible() === (width >= 992 && !zoom));
       check(name + ': no horizontal overflow', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       check(name + ': primary and navigation targets are touch sized', await panel.locator('.ticket-link, .save-button, .event-section-nav a').evaluateAll(nodes => nodes.every(n => n.offsetHeight >= 44)));
+      if (name === 'phone') {
+        check('Phone section links share one row', await panel.locator('.event-section-nav a').evaluateAll(links =>
+          links.length === 3 && new Set(links.map(link => link.offsetTop)).size === 1));
+        check('Phone keeps Tickets and Save together when both fit', await panel.locator('.ticket-link, .save-button').evaluateAll(actions =>
+          actions.length === 2 && Math.abs(actions[0].getBoundingClientRect().top - actions[1].getBoundingClientRect().top) < 5));
+      }
+      if (zoom) {
+        check(name + ': control labels keep words intact', await panel.locator('.context-back > span, .event-section-nav a > span:not(.tab-mark), .ticket-provider').evaluateAll(labels =>
+          labels.every(label => {
+            const node = label.firstChild;
+            if (node?.nodeType !== Node.TEXT_NODE) return false;
+            return [...node.textContent.matchAll(/\S+/g)].every(word => {
+              const range = document.createRange();
+              range.setStart(node, word.index);
+              range.setEnd(node, word.index + word[0].length);
+              return range.getClientRects().length === 1;
+            });
+          })));
+      }
       await panel.locator('.ticket-link').focus();
       check(name + ': keyboard focus remains visible', await panel.locator('.ticket-link').evaluate(n => getComputedStyle(n).outlineStyle === 'solid'));
       if (out) {
@@ -60,7 +80,7 @@ const check = (name, value) => {assert.ok(value, name); report.checks.push(name)
       check(name + ': section controls stay mounted and focused', await stable() && await panel.locator('[data-event-section="discussion"]').evaluate(n => n === document.activeElement));
       check(name + ': explicit discussion selection', await panel.locator('.discussion-body').isVisible() && !await panel.getByRole('heading', {name: 'About the event'}).count());
       await panel.getByRole('link', {name: 'Recommendations', exact: true}).click(); await settled();
-      check(name + ': recommendations keep public interest distinct', await panel.locator('.recommendation-reason').isVisible() && await panel.getByRole('heading', {name: 'Public interest'}).isVisible());
+      check(name + ': recommendations keep public interest distinct', await panel.locator('.recommendation-reason').isVisible() && await panel.getByRole('heading', {name: 'Public participants'}).isVisible());
       await page.goBack(); await settled();
       check(name + ': Back restores named section', new URL(page.url()).searchParams.get('section') === 'discussion');
       await page.goForward(); await settled();
@@ -110,20 +130,31 @@ const check = (name, value) => {assert.ok(value, name); report.checks.push(name)
         else await route.continue();
       });
       await host.locator('[data-event-section="discussion"]').click();
-      await region.locator('[data-section-status]').filter({hasText: 'Loading Questions'}).waitFor();
+      await host.locator('[data-section-status]').filter({hasText: 'Loading Questions'}).waitFor();
       check(mode + ': loading retains explicitly labeled Overview and URL', await region.getByRole('heading', {name: 'About the event'}).isVisible() && page.url() === overviewURL);
       if (out) {const file = path.join(out, 'sections-loading-' + mode + '.png'); await page.screenshot({path: file, fullPage: true}); report.screenshots.push(file);}
-      release(); await region.locator('[data-section-retry]').waitFor(); await idle();
-      check(mode + ': failed click keeps content/URL and local recovery', page.url() === overviewURL && await region.getByRole('heading', {name: 'About the event'}).isVisible() && await region.getByRole('link', {name: 'Open Questions & tips'}).isVisible());
+      release(); await host.locator('[data-section-retry]').waitFor(); await idle();
+      check(mode + ': failed click keeps content/URL and local recovery', page.url() === overviewURL && await region.getByRole('heading', {name: 'About the event'}).isVisible() && await host.getByRole('link', {name: 'Open Questions & tips'}).isVisible());
       await page.unroute('**/events/**');
-      await region.locator('[data-section-retry]').click(); await idle();
+      await host.locator('[data-section-retry]').press('Enter'); await idle();
       check(mode + ': Retry commits only confirmed section', new URL(page.url()).searchParams.get('section') === 'discussion');
+      await page.waitForFunction(() => document.activeElement?.matches('[data-event-section="discussion"]'));
+      check(mode + ': keyboard Retry returns focus to the loaded section link', true);
       await host.locator('[data-event-section="community"]').click(); await idle();
       await page.route('**/events/**', route => route.fulfill({status: 200, contentType: 'text/html', body: '<html><body>Sign in</body></html>'}));
-      await page.goBack(); await region.locator('[data-section-retry]').waitFor(); await idle();
+      await page.goBack(); await host.locator('[data-section-retry]').waitFor(); await idle();
       check(mode + ': failed Back never mislabels old recommendations', new URL(page.url()).searchParams.get('section') === 'discussion' && !await region.locator('.recommendation-reason').count() && await host.locator('[data-event-section="discussion"]').getAttribute('aria-current') === 'page');
       await page.unroute('**/events/**');
-      await region.locator('[data-section-retry]').click(); await idle();
+      let releaseRetry;
+      const retryGate = new Promise(resolve => {releaseRetry = resolve;});
+      await page.route('**/events/**', async route => {await retryGate; await route.continue();});
+      await host.locator('[data-section-retry]').press('Enter');
+      check(mode + ': Retry after failed Back does not claim content was retained',
+        await host.locator('[data-section-status]').textContent() === 'Loading Questions & tips.');
+      await host.locator('.ticket-link').focus();
+      releaseRetry(); await idle();
+      check(mode + ': Retry leaves focus alone after the reader moves it', await host.locator('.ticket-link').evaluate(link => document.activeElement === link));
+      await page.unroute('**/events/**');
       await host.locator('[data-event-section="overview"]').click(); await idle();
       await host.locator('[data-event-section="community"]').click(); await idle();
       const editorTrigger = host.locator('[data-recommendation-editor] > summary');
@@ -167,7 +198,7 @@ const check = (name, value) => {assert.ok(value, name); report.checks.push(name)
           const body = (await response.text()).replace(new RegExp(marker + '="[^"]*"'), marker + '="mismatched"');
           await route.fulfill({response, body});
         });
-        await host.locator('[data-event-section="overview"]').click(); await region.locator('[data-section-retry]').waitFor(); await idle();
+        await host.locator('[data-event-section="overview"]').click(); await host.locator('[data-section-retry]').waitFor(); await idle();
         check(mode + ': rejects mismatched ' + marker + ' before mounting', page.url() === previousURL && await region.getAttribute('data-section') === 'community' && await region.locator('.recommendation-reason').isVisible());
         await page.unroute('**/events/**');
       }
@@ -185,7 +216,7 @@ const check = (name, value) => {assert.ok(value, name); report.checks.push(name)
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto(base + '/?selected=true');
     let saved = true;
-    await panel.getByText('More actions', {exact:true}).click();
+    await panel.getByText('Reminders', {exact:true}).click();
     await page.route('**/saved/ticketmaster:CSS_0', async route => {saved = !saved; await route.fulfill({json: {event_id: 'ticketmaster:CSS_0', saved}});});
     await panel.locator('[data-save-form] button').click();
     await panel.locator('[data-reminder-id]').waitFor({state: 'hidden'});
@@ -226,9 +257,9 @@ const check = (name, value) => {assert.ok(value, name); report.checks.push(name)
     // page JavaScript, Playwright's click retry stalls, so let it finish first.
     for (let i = 0; i < 50 && await native.evaluate(() => document.getAnimations().some(a => /view-transition/.test(a.animationName))); i++) await native.waitForTimeout(20);
     check('Native event access exposes details and tickets', await native.locator('.ticket-link').isVisible() && await native.getByText('Bring photo ID.', {exact: false}).isVisible());
-    check('Phone shows the supplied entry notice before plans and inline tickets', await native.locator('.entry-notice').evaluate(notice => {
-      const bottom = notice.getBoundingClientRect().bottom;
-      return bottom <= document.querySelector('.event-participation').getBoundingClientRect().top &&
+    check('Phone shows sections before the entry notice, and the notice before inline tickets', await native.locator('.entry-notice').evaluate(notice => {
+      const {top, bottom} = notice.getBoundingClientRect();
+      return top >= document.querySelector('.event-section-nav').getBoundingClientRect().bottom &&
         bottom <= document.querySelector('.event-primary-actions .ticket-link').getBoundingClientRect().top;
     }));
     check('The compact ticket action visibly identifies its destination', await native.locator('.ticket-provider').first().evaluate(provider =>
@@ -238,10 +269,14 @@ const check = (name, value) => {assert.ok(value, name); report.checks.push(name)
         getComputedStyle(document.querySelector(selector)).position === 'static')));
     await native.locator('.secondary-plan-actions > summary').click();
     await native.locator('[data-reminder-id]').waitFor();
-    check('Native More actions exposes eligible reminder settings', await native.locator('[data-reminder-id]').isVisible());
+    check('Native Reminders disclosure exposes eligible settings', await native.locator('[data-reminder-id]').isVisible());
     await native.locator('.secondary-plan-actions > summary').press('Enter');
     await native.getByRole('link', {name: 'Questions & tips', exact: true}).press('Enter');
     check('Native section links remain useful', await native.getByRole('heading', {name: 'Questions & tips'}).isVisible());
+    await native.getByRole('link', {name: 'Your plans', exact: true}).press('Enter');
+    check('Native plans shortcut targets the plans region', new URL(native.url()).hash === '#event-plans');
+    await native.getByRole('link', {name: 'Back to event sections'}).press('Enter');
+    check('Native return shortcut targets the section links', new URL(native.url()).hash === '#event-sections');
     await page.setViewportSize({width: 320, height: 800});
     for (const status of ['canceled', 'unknown']) {
       await page.goto(base + '/events/ticketmaster:CSS_0?status=' + status + '&stale=true&account=guest');
@@ -250,6 +285,38 @@ const check = (name, value) => {assert.ok(value, name); report.checks.push(name)
         document.documentElement.scrollWidth <= innerWidth));
     }
     const compact = await browser.newPage({viewport: {width: 320, height: 568}, reducedMotion: 'reduce', hasTouch: true});
+    await compact.goto(base + '/events/ticketmaster:CSS_0?artwork=true');
+    const photo = compact.locator('.event-identity > .event-image img');
+    await photo.waitFor();
+    await photo.evaluate(image => image.decode());
+    check('Artwork leaves the entire first-screen Tickets target visible on a short phone', await photo.evaluate(image => {
+      const ticket = document.querySelector('[data-event-shell] .ticket-link').getBoundingClientRect();
+      return ticket.bottom <= innerHeight && ticket.bottom < image.getBoundingClientRect().top;
+    }));
+    let failCompactSection;
+    const compactFailure = new Promise(resolve => {failCompactSection = resolve;});
+    await compact.route('**/events/**', async route => {
+      await compactFailure;
+      await route.fulfill({status: 503, body: 'Unavailable'});
+    });
+    await compact.locator('[data-event-section="discussion"]').tap();
+    const compactStatus = compact.locator('[data-section-status]');
+    await compactStatus.filter({hasText: 'Loading Questions'}).waitFor();
+    check('Short phone sees pending feedback directly below the section links', await compactStatus.evaluate(node => {
+      const top = node.getBoundingClientRect().top;
+      const nav = document.getElementById('event-sections').getBoundingClientRect();
+      return top >= nav.bottom && top < innerHeight;
+    }));
+    failCompactSection();
+    const compactRetry = compact.locator('[data-section-retry]');
+    await compactRetry.waitFor();
+    check('Short phone reaches Retry without scrolling', await compactRetry.evaluate(node => node.getBoundingClientRect().bottom <= innerHeight));
+    await compact.unroute('**/events/**');
+    if (out) {
+      const file = path.join(out, 'short-phone-retry.png');
+      await compact.screenshot({path: file});
+      report.screenshots.push(file);
+    }
     for (const [mode, start] of [['preview', '/'], ['page', '/events/ticketmaster:CSS_0']]) {
       await compact.goto(base + start);
       const host = compact.locator('[data-event-shell]');
@@ -257,17 +324,35 @@ const check = (name, value) => {assert.ok(value, name); report.checks.push(name)
       const tabs = host.locator('.event-section-nav');
       await tabs.waitFor();
       const readingOrder = await host.ariaSnapshot();
-      const landmarks = ['heading "A good night in the city"', 'Neighborhood Hall', 'region "Before you go"',
-        'link "Tickets on Ticketmaster', 'button "Remove from Saved', 'region "Your plans"', 'navigation "Event sections"'];
+      const landmarks = ['heading "A good night in the city"', 'Neighborhood Hall', 'navigation "Event sections"',
+        'region "Before you go"', 'link "Tickets on Ticketmaster', 'button "Remove from Saved', 'heading "About the event"', 'region "Your plans"'];
       let previous = -1;
-      check(mode + ': accessible reading order goes from event facts to tickets, plans and sections',
+      check(mode + ': accessible reading order goes from event facts to sections, ticket actions, content and plans',
         landmarks.every(landmark => {
           const index = readingOrder.indexOf(landmark);
           const follows = index > previous;
           previous = index;
           return follows;
         }));
+      check(mode + ': all sections fit in the initial short phone viewport', await tabs.locator('a').evaluateAll(links =>
+        links.length === 3 && new Set(links.map(link => link.offsetTop)).size === 1 && links.every(link => {
+           const rect = link.getBoundingClientRect();
+           return rect.top >= 0 && rect.bottom <= innerHeight && rect.height >= 44 && rect.width >= 44 &&
+            link.scrollWidth <= link.clientWidth + 1;
+        })));
+      check(mode + ': the initial short phone viewport reaches Tickets after the entry notice', await host.locator('.ticket-link').evaluate(link => {
+        const rect = link.getBoundingClientRect();
+        return rect.top >= 0 && rect.bottom <= innerHeight;
+      }));
       check(mode + ': short phone keeps bottom navigation in flow', await compact.locator('.bottom-nav').evaluate(nav => getComputedStyle(nav).position === 'static'));
+      const beforeJump = compact.url();
+      await host.getByRole('link', {name: 'Your plans', exact: true}).press('Enter');
+      check(mode + ': the plans shortcut moves focus without changing the URL', compact.url() === beforeJump &&
+        await host.locator('#event-plans').evaluate(node => node === document.activeElement &&
+          node.getBoundingClientRect().top >= 0 && node.getBoundingClientRect().bottom <= innerHeight));
+      await host.getByRole('link', {name: 'Back to event sections'}).press('Enter');
+      check(mode + ': the return shortcut moves focus without changing the URL', compact.url() === beforeJump &&
+        await tabs.evaluate(node => node === document.activeElement));
       await tabs.locator('[data-event-section="discussion"]').tap();
       await host.locator('[data-section="discussion"]:not([aria-busy])').waitFor();
       check(mode + ': reduced-motion tap loads the discussion', await host.getByRole('heading', {name: 'Questions & tips', exact: true}).isVisible());

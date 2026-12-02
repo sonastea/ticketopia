@@ -109,12 +109,12 @@ func TestEventSectionRegionOwnsOnlyContextArtwork(t *testing.T) {
 		if strings.Contains(markup, `class="event-image`) != panel {
 			t.Fatal("standalone identity artwork moved into section")
 		}
-		for _, want := range []string{"data-event-section-region", `data-event-id="ticketmaster:Region"`, `data-section="overview"`, `data-presentation="` + eventPresentation(panel) + `"`, "data-section-status", "data-section-body"} {
+		for _, want := range []string{"data-event-section-region", `data-event-id="ticketmaster:Region"`, `data-section="overview"`, `data-presentation="` + eventPresentation(panel) + `"`, "data-section-body"} {
 			if !strings.Contains(markup, want) {
 				t.Fatal("missing fragment contract", want)
 			}
 		}
-		if strings.Contains(markup, "event-primary-actions") || strings.Contains(markup, "event-section-nav") || strings.Contains(markup, "event-participation") {
+		if strings.Contains(markup, "event-primary-actions") || strings.Contains(markup, "event-section-nav") || strings.Contains(markup, "data-section-status") || strings.Contains(markup, "event-participation") {
 			t.Fatal("section region contains persistent shell")
 		}
 	}
@@ -304,8 +304,13 @@ func TestEventOverviewKeepsDecisionContentVisibleAndActionsIndependent(t *testin
 			if strings.Contains(markup, "Price not listed") || strings.Contains(markup, "Add to calendar") || strings.Contains(markup, `class="ticket-prefix"`) {
 				t.Fatal("canceled event still looks bookable")
 			}
-			if strings.Index(markup, `data-status="canceled"`) > strings.Index(markup, "ticket-link") || strings.Index(markup, "ticket-link") > strings.Index(markup, "data-interest-form") || strings.Index(markup, "data-interest-form") > strings.Index(markup, "reminder-button") || strings.Index(markup, "reminder-button") > strings.Index(markup, "A supplied description") {
-				t.Fatal("decision facts, primary actions, and secondary participation out of order")
+			previous := -1
+			for _, text := range []string{`data-status="canceled"`, `aria-label="Event sections"`, "Bring photo ID", "ticket-link", "A supplied description", "data-interest-form", "reminder-button"} {
+				index := strings.Index(markup, text)
+				if index <= previous {
+					t.Fatalf("%q is missing or out of the event's reading order", text)
+				}
+				previous = index
 			}
 			doc, err := html.Parse(strings.NewReader(markup))
 			if err != nil {

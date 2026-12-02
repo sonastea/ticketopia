@@ -55,6 +55,10 @@ func main() {
 	mux := http.NewServeMux()
 	// Read the built stylesheet directly so a rebuilt CSS file needs no restart.
 	mux.Handle("GET /assets/", http.StripPrefix("/assets/", http.FileServer(http.Dir("views/assets"))))
+	mux.HandleFunc("GET /fixture-event-art.svg", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "image/svg+xml")
+		_, _ = w.Write([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320"><path fill="#32283a" d="M0 0h640v320H0z"/><path fill="#e6a975" d="M110 320 290 0h90L200 320zm185 0L475 0h90L385 320z"/><path fill="#bba3df" d="M190 320 370 0h30L220 320z"/></svg>`))
+	})
 	render := func(w http.ResponseWriter, r *http.Request, component templ.Component) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		if err := component.Render(r.Context(), w); err != nil {
@@ -112,6 +116,9 @@ func main() {
 		}
 		if r.PathValue("id") == longEvent.ID {
 			page.Detail.Item = longEvent
+		}
+		if r.URL.Query().Get("artwork") == "true" {
+			page.Detail.Item.Images = []models.Image{{URL: "/fixture-event-art.svg", Width: 640, Height: 320, Ratio: "2_1"}}
 		}
 		switch r.URL.Query().Get("return") {
 		case "community":

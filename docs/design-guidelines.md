@@ -181,12 +181,16 @@ and revealed when positive. The preview has a labeled **Back to results** action
 and a single container boundary. See the [design philosophy](../DESIGN.md#design-philosophy).
 Dedicated pages and discovery context share one set of real section links:
 **Overview**, **Questions & tips**, and **Recommendations**, with ordinary
-navigation semantics rather than partial ARIA tabs. Overview exposes the supplied
-description, venue address, and Before you go notices. Tickets and private Save
-precede long content. Interested, attendance, same-night plans, and eligible reminder
-settings follow directly as one plans group, with a native privacy disclosure, before
-the section tabs; a public sale shows in the identity facts only while it is
-still ahead.
+ navigation semantics rather than partial ARIA tabs. The event name stays prominent.
+ The links follow the event facts in both reading and keyboard order. They wrap
+ without truncation on narrow screens. Overview shows Before you go notices
+ before Tickets and private Save, then the description and practical details.
+ When the description is missing, practical details lead and the source note
+ follows. Same-night heads-up stays near Tickets; Interested, attendance, eligible
+ reminders and the privacy disclosure follow the active section under **Your plans**.
+ A shortcut near Tickets jumps to those controls, and **Back to event sections**
+ follows the source disclosure. Enhanced shortcuts leave section history intact.
+ A public sale shows in the identity facts only while it is still ahead.
 **Event source & history** is a secondary native disclosure. Stale-data warnings
 remain visible beside price and sale status. On wide workspaces, selected context
 takes the larger share of horizontal space. Selected threads retain community
@@ -198,15 +202,22 @@ the default context width can shrink to preserve results, and narrow rows stack
 their image/facts instead of leaving a cramped text column. Phone widths at
 default text size keep a small thumbnail beside the facts instead.
 Discussion and Community preserve the event identity.
-Community lists explicit endorsements separately from opted-in interest identities;
-Discussion loads recent questions. **Open conversation** selects its root/replies
+ Community lists explicit endorsements separately from opted-in interest identities.
+ Empty **Questions & tips** and **Recommendations** sections pair a short status
+ with one action and explain public posting. The signed-in action opens a
+ composer inline. **Public participants** appears when there are names to show;
+ positive interest counts explain that they can include private choices.
+ Discussion loads recent questions. **Open conversation** selects its root/replies
 in the same context, with community still available beside or below it;
-**Open full conversation** opens the shareable thread page.
+ **Open full conversation** opens the shareable thread page.
+  Loading and recovery appear under the section links. A keyboard-triggered
+  retry returns focus to the selected link after success unless the reader
+  has already moved focus.
 Compact event identity, date, venue, price and freshness remain above discussion.
 Essential content no longer requires an information disclosure. The standalone
-header pairs facts/actions with artwork when there is room and stacks facts/actions
-first on compact screens. Selecting a community section in context omits the
-Overview artwork and prose so explicit community entry stays direct.
+ header pairs facts with artwork when there is room. On compact screens, artwork
+ follows Tickets and Save. Compact community sections omit the Overview artwork
+ and prose so explicit community entry stays direct.
 
 ## Interaction semantics and hierarchy
 

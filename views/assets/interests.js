@@ -133,7 +133,10 @@
     if (!lists.length) return;
     const turn = (participantTurns.get(id) || 0) + 1;
     participantTurns.set(id, turn);
-    lists.forEach(node => { node.replaceChildren(); node.textContent = 'Refreshing public participants…'; });
+    lists.forEach(node => {
+      node.parentElement.querySelector('[data-participants-status]').textContent = '';
+      if (node.hasChildNodes()) node.textContent = 'Refreshing public participants…';
+    });
     try {
       const response = await fetch('/api/v1/events/' + encodeURIComponent(id) + '/interested-users', { signal: AbortSignal.timeout(10000) });
       if (!response.ok) throw new Error();
@@ -157,8 +160,9 @@
           if (stage) { const pill = document.createElement('span'); pill.className = 'stage-label'; pill.textContent = stage; entry.append(pill); }
           list.append(entry);
         }
-        node.replaceChildren(list);
-        if (!data.items.length) node.append(document.createTextNode('No public participants on this page.'));
+        const wasVisible = node.hasChildNodes();
+        node.replaceChildren();
+        if (data.items.length) node.append(list);
         if (data.next_cursor) {
           const more = document.createElement('a'); more.className = 'text-link';
           const query = new URLSearchParams({ cursor: data.next_cursor });
@@ -166,9 +170,18 @@
           more.href = '/events/' + encodeURIComponent(id) + '/interested-users?' + query;
           more.textContent = 'See more public participants'; node.append(more);
         }
+        const status = node.parentElement.querySelector('[data-participants-status]');
+        if (node.hasChildNodes()) status.textContent = 'Public participant list updated.';
+        else if (wasVisible) status.textContent = 'No public participants to show.';
       }
     } catch {
-      if (participantTurns.get(id) === turn) lists.forEach(node => { node.textContent = "Public participants couldn't load. Refresh to try again."; });
+      if (participantTurns.get(id) !== turn) return;
+      for (const node of lists) {
+        if (!node.isConnected) continue;
+        const message = "Public participants couldn't load. Refresh to try again.";
+        node.textContent = message;
+        node.parentElement.querySelector('[data-participants-status]').textContent = message;
+      }
     }
   };
   document.addEventListener('click', event => {

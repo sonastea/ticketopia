@@ -139,8 +139,7 @@ func discussionLaterPage(raw string) string {
 	return laterPage(raw, "cursor")
 }
 
-// first reports an event without conversations yet, so its actions invite
-// the first question rather than joining an existing discussion.
+// first reports an empty event discussion, excluding errors and later pages.
 func (v DiscussionView) first(returnURL string) bool {
 	return v.Error == "" && len(v.List.Items) == 0 && discussionLaterPage(returnURL) == ""
 }

@@ -55,14 +55,17 @@ templ Event(page EventPage) {
 			} else {
 				<article class="event-main" data-event-shell={ page.Detail.Item.ID } data-viewer-key={ page.Saves.CSRF }>
 					<header class="event-identity" style={ tintStyle(page.Detail.Item) }>
-						@EventHeading(page, false)
+						<div class="event-identity-main">
+							@EventHeading(page, false)
+							@EventSections(page)
+						</div>
+						@EventPrimaryActions(page, false)
 						@EventImage(page.Detail.Item, artHeader)
 					</header>
-					@EventPrimaryActions(page)
-					@EventParticipation(page, "event-participation-note")
-					@EventSections(page)
 					@EventSectionRegion(page, false)
+					@EventParticipation(page, "event-participation-note")
 					@EventProvenance(page)
+					@EventSectionsReturn()
 				</article>
 			}
 			<p id="save-feedback" class="sr-only" role="status"></p>
@@ -84,11 +87,12 @@ templ EventContext(page EventPage) {
 			@ShareAction(page.Detail.Item)
 		</div>
 		@EventHeading(page, true)
-		@EventPrimaryActions(page)
-		@EventParticipation(page, "context-participation-note")
 		@EventSections(page)
+		@EventPrimaryActions(page, true)
 		@EventSectionRegion(page, true)
+		@EventParticipation(page, "context-participation-note")
 		@EventProvenance(page)
+		@EventSectionsReturn()
 	</div>
 }
 
@@ -99,11 +103,11 @@ templ EventSectionResponse(page EventPage, panel bool) {
 	<template data-event-shell-state>
 		<div data-event-shell={ page.Detail.Item.ID } data-viewer-key={ page.Saves.CSRF }>
 			@EventHeading(page, panel)
-			@EventPrimaryActions(page)
+			@EventSections(page)
+			@EventPrimaryActions(page, panel)
 			if !panel {
 				@EventImage(page.Detail.Item, artHeader)
 			}
-			@EventSections(page)
 			if panel {
 				@EventParticipation(page, "context-participation-note")
 			} else {
@@ -125,9 +129,6 @@ templ EventHeading(page EventPage, panel bool) {
 				<h1 style={ transitionStyle("title", page.Detail.Item.ID) }>{ page.Detail.Item.Name }</h1>
 			}
 			@EventHeadingFacts(page)
-			if (page.Section == "overview" || page.Section == "") && page.Detail.Item.PleaseNote != "" {
-				@EntryNotice(page.Detail.Item.PleaseNote, panel)
-			}
 		</div>
 	</div>
 }
@@ -151,7 +152,6 @@ templ EventHeadingFacts(page EventPage) {
 
 templ EventSectionRegion(page EventPage, panel bool) {
 	<div data-event-section-region data-event-id={ page.Detail.Item.ID } data-section={ page.Section } data-presentation={ eventPresentation(panel) } data-action-return={ page.ActionReturnURL } data-section-thread={ contextThreadID(page) }>
-		<p class="field-note" data-section-status role="status"></p>
 		<div data-section-body>
 			if panel && (page.Section == "overview" || page.Section == "") {
 				@EventImage(page.Detail.Item, artDetail)
@@ -166,7 +166,6 @@ templ EventSectionRegion(page EventPage, panel bool) {
 					<section class="event-section" aria-label="Event community">
 						<h2>Recommendations</h2>
 						@RecommendationPanel(page.Detail.Item.ID, page.Recommendations, page.ActionReturnURL)
-						<h3>Public interest</h3>
 						@PublicParticipants(page)
 					</section>
 				} else {
@@ -177,13 +176,40 @@ templ EventSectionRegion(page EventPage, panel bool) {
 	</div>
 }
 
-templ EventPrimaryActions(page EventPage) {
+templ EventPrimaryActions(page EventPage, panel bool) {
 	<div class="event-primary-actions">
+		// Keep the ticket and save controls mounted as the Overview notice comes and goes.
+		<div>
+			if (page.Section == "overview" || page.Section == "") && page.Detail.Item.PleaseNote != "" {
+				@EntryNotice(page.Detail.Item.PleaseNote, panel)
+			}
+		</div>
 		@EventActionControls(page.Detail.Item.ID, page.Detail.Item.Name, page.Saves, page.ActionReturnURL, false) {
 			@TicketAction(page.Detail.Item, page.Detail.Meta.Stale)
 		}
 		if page.Saves.Error != "" {
 			<p class="field-note" role="status">{ page.Saves.Error }</p>
+		}
+		for _, plan := range page.SameNight {
+			<p data-same-night>
+				if page.Interests.States[page.Detail.Item.ID].Stage == interests.StageGoing {
+					<strong>You’re also going to { plan.Event.Name } that night.</strong>
+				} else {
+					<strong>You’re going to { plan.Event.Name } that night.</strong>
+				}
+				<span>
+					if clock, known := eventClock(plan.Event.Start); known {
+						{ clock.Format("3:04 PM") }
+					} else {
+						Time to be announced
+					}
+					· { venueLabel(plan.Event) }
+				</span>
+				<small>Only you can see this.</small>
+			</p>
+		}
+		if page.Interests.Enabled || page.Saves.Enabled {
+			<a class="text-link event-jump" href="#event-plans" data-event-jump>Your plans</a>
 		}
 	</div>
 }
@@ -243,8 +269,8 @@ templ EventScheduleNotice(status string) {
 }
 
 templ EventParticipation(page EventPage, noteID string) {
-	<section class="event-participation" aria-labelledby={ noteID + "-heading" }>
-		<h2 id={ noteID + "-heading" } class="sr-only">Your plans</h2>
+	<section class="event-participation" aria-labelledby="event-plans">
+		<h2 id="event-plans" tabindex="-1">Your plans</h2>
 		if page.Interests.Enabled {
 			<div class="event-action-group" data-event-actions>
 				<div class="event-actions">
@@ -255,27 +281,12 @@ templ EventParticipation(page EventPage, noteID string) {
 		}
 		@InterestDetails(page.Detail.Item.ID, page.Interests, page.ActionReturnURL)
 		@AttendanceControl(page.Detail.Item, page.Interests, page.ActionReturnURL, sectionURL(page, "discussion"))
-		for _, plan := range page.SameNight {
-			<p data-same-night>
-				if page.Interests.States[page.Detail.Item.ID].Stage == interests.StageGoing {
-					<strong>You’re also going to { plan.Event.Name } that night.</strong>
-				} else {
-					<strong>You’re going to { plan.Event.Name } that night.</strong>
-				}
-				<span>
-					if clock, known := eventClock(plan.Event.Start); known {
-						{ clock.Format("3:04 PM") }
-					} else {
-						Time to be announced
-					}
-					· { venueLabel(plan.Event) }
-				</span>
-				<small>Only you can see this.</small>
-			</p>
-		}
 		if page.Saves.Picks || (page.Saves.Enabled && page.Saves.SignedIn && page.Saves.Error == "" && page.Saves.Reminders) {
 			<details class="account-more secondary-plan-actions">
-				<summary>More actions</summary>
+				<summary>
+					<span class="plan-reminders">{ ternary(page.Saves.Picks, "Reminders and picks", "Reminders") }</span>
+					<span class="plan-picks">Picks</span>
+				</summary>
 				<div class="event-actions">
 					@ReminderControl(page.Detail.Item.ID, page.Detail.Item.Name, page.Saves)
 					if page.Saves.Picks {
@@ -290,7 +301,7 @@ templ EventParticipation(page EventPage, noteID string) {
 		if page.Saves.Enabled {
 			<details class="plan-privacy">
 				<summary>Who can see this?</summary>
-				<p id={ noteID } class="participation-note">Only you see your saves, reminders, and same-night heads-up. Interest counts are public; your name appears only if you choose Public, and Going and Went follow that choice. Recommendations are public; a pick goes privately to one friend. Going and Went are self-reported; none of these reserve tickets or confirm attendance.</p>
+				<p id={ noteID } class="participation-note">Only you see your saves, reminders, and same-night heads-up. Public interest counts include private choices. Your name appears only if you choose Public, and Going and Went follow that choice. Recommendations are public; a pick goes privately to one friend. Going and Went are self-reported; none of these reserve tickets or confirm attendance.</p>
 			</details>
 		} else {
 			<p id={ noteID } class="participation-note">Saving and Interested require accounts to be enabled.</p>
@@ -299,11 +310,16 @@ templ EventParticipation(page EventPage, noteID string) {
 }
 
 templ EventSections(page EventPage) {
-	<nav class="section-nav event-section-nav" aria-label="Event sections">
+	<nav id="event-sections" class="section-nav event-section-nav" tabindex="-1" aria-label="Event sections">
 		@SectionLink(page, "overview", "Overview")
 		@SectionLink(page, "discussion", "Questions & tips")
 		@SectionLink(page, "community", "Recommendations")
 	</nav>
+	<p class="field-note event-section-status" data-section-status role="status"></p>
+}
+
+templ EventSectionsReturn() {
+	<a class="text-link event-jump" href="#event-sections" data-event-jump>Back to event sections</a>
 }
 
 templ EventSectionContent(page EventPage) {
@@ -315,14 +331,11 @@ templ EventSectionContent(page EventPage) {
 			case "community":
 				<h2 id="event-section-heading">Recommendations</h2>
 				@RecommendationPanel(page.Detail.Item.ID, page.Recommendations, page.ActionReturnURL)
-				<h3>Public interest</h3>
 				@PublicParticipants(page)
 			default:
 				<h2 id="event-section-heading">About the event</h2>
 				if page.Detail.Item.Info != "" {
 					<p class="provider-copy">{ page.Detail.Item.Info }</p>
-				} else {
-					<p>Ticketmaster hasn't supplied a description for this event. Check the ticket page for the latest details.</p>
 				}
 				if calendar.Available(page.Detail.Item) {
 					<h3>When</h3>
@@ -364,7 +377,9 @@ templ EventSectionContent(page EventPage) {
 						</details>
 					}
 				}
-
+				if page.Detail.Item.Info == "" {
+					<p class="overview-source-note">No event description from Ticketmaster.</p>
+				}
 		}
 	</section>
 }
@@ -502,7 +517,7 @@ templ EventSaleStatus(status string, stale bool) {
 templ SectionLink(page EventPage, section string, text string) {
 	{{ current := page.Section == section || (page.Section == "" && section == "overview") }}
 	<a href={ templ.URL(sectionURL(page, section)) } data-panel-link data-event-section={ section } aria-current={ layouts.CurrentPage(current) }>
-		{ text }
+		<span>{ text }</span>
 		@tabMark(current)
 	</a>
 }

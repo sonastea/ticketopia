@@ -170,11 +170,11 @@ func TestEmptyStatesMatchTheirContext(t *testing.T) {
 		want      []string
 		link      string
 	}{
-		{"event questions, signed out", DiscussionPanel("e", DiscussionView{Enabled: true}, "/events/e?section=discussion"), []string{"No questions or tips yet", "Sign in to ask the first question"}, ""},
+		{"event questions, signed out", DiscussionPanel("e", DiscussionView{Enabled: true}, "/events/e?section=discussion"), []string{"No questions or tips yet", "Posts are public", "Sign in to ask or share a tip"}, ""},
 		// Discover's own results cursor is not a conversation page.
-		{"preview questions, signed in", DiscussionPanel("e", DiscussionView{Enabled: true, ViewerID: "v"}, "/?city=Berlin&cursor=results&selected_event=e"), []string{"No questions or tips yet", "Ask the first question or share a tip"}, ""},
+		{"preview questions, signed in", DiscussionPanel("e", DiscussionView{Enabled: true, ViewerID: "v"}, "/?city=Berlin&cursor=results&selected_event=e"), []string{"No questions or tips yet", "Ask a question or share a tip", "For example:"}, ""},
 		{"later event questions", DiscussionPanel("e", DiscussionView{Enabled: true}, "/events/e/discussions?cursor=next&return_to=%2F"), []string{"No more conversations on this page"}, "/events/e/discussions?return_to=%2F"},
-		{"event recommendations", RecommendationPanel("e", RecommendationView{Enabled: true, List: none}, "/events/e?section=community"), []string{"No one has recommended this event yet", `data-live-empty="e"`, "data-live-total"}, ""},
+		{"event recommendations", RecommendationPanel("e", RecommendationView{Enabled: true, List: none}, "/events/e?section=community"), []string{"No recommendations yet", "Sign in to recommend", `data-live-empty="e"`, "data-live-total"}, ""},
 		{"community recommendations", CommunityRecommendationList(recommendations.Feed{}, "/community", communityContext("/community", "", "", "")), []string{"No recommendations yet", "Find an event to recommend"}, "/"},
 		{"filtered recommendations", CommunityRecommendationList(recommendations.Feed{}, "/community?city=Berlin", communityContext("/community?city=Berlin", "Berlin", "", "")), []string{"No recommended events match these filters", "Reset filters"}, "/community"},
 		{"later recommendations", CommunityRecommendationList(recommendations.Feed{}, "/community?city=Berlin&cursor=next", communityContext("/community?city=Berlin&cursor=next", "Berlin", "", "")), []string{"No more recommendations on this page"}, "/community?city=Berlin"},
@@ -204,6 +204,32 @@ func TestEmptyStatesMatchTheirContext(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestDiscussionComposerDescribesPublicAudience(t *testing.T) {
+	body := renderNeighbor(t, DiscussionComposer(DiscussionForm{EventID: "e", ViewerID: "v"}, "Your question or tip", "Post question or tip"))
+	doc := neighborDocument(t, body)
+	fields := neighborElements(doc, "textarea")
+	if len(fields) != 1 {
+		t.Fatal("expected one question field")
+	}
+	description := neighborAttributes(fields[0])["aria-describedby"]
+	if description == "" || !slices.ContainsFunc(neighborElements(doc, "p"), func(p *html.Node) bool {
+		return neighborAttributes(p)["id"] == description
+	}) || !strings.Contains(body, "Your display name, profile link and post are public") {
+		t.Fatal("the question field must describe its public audience", body)
+	}
+}
+
+func TestEmptyPublicInterestKeepsItsRefreshTarget(t *testing.T) {
+	page := EventPage{Detail: models.EventDetail{Item: models.Event{ID: "e"}}, Interests: InterestView{Enabled: true}}
+	body := renderNeighbor(t, PublicParticipants(page))
+	for _, div := range neighborElements(neighborDocument(t, body), "div") {
+		if neighborAttributes(div)["data-public-participants"] == "e" && div.FirstChild == nil {
+			return
+		}
+	}
+	t.Fatal("the empty participant list must leave a blank target for live updates", body)
 }
 
 func TestResultsFreshnessIsOneQuietLine(t *testing.T) {

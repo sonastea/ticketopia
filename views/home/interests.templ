@@ -13,8 +13,8 @@ templ InterestControl(id string, name string, view InterestView, returnURL strin
 	} else if view.Error != "" {
 		@button.Button(button.Props{Variant:button.VariantOutline,Class:"button-quiet",Disabled:true,Attributes:templ.Attributes{"aria-label":"Interest unavailable for " + name}}) { Interest unavailable }
 	} else if !view.SignedIn {
-		@button.Button(button.Props{Href:signInURL(EventSignInReturn(id, returnURL)),Variant:button.VariantOutline,Class:"button-quiet",Attributes:templ.Attributes{"aria-label":"Sign in for Interested — " + name}}) {
-			@layouts.Icon("interests")<span>Sign in for Interested</span>
+		@button.Button(button.Props{Href:signInURL(EventSignInReturn(id, returnURL)),Variant:button.VariantOutline,Class:"button-quiet",Attributes:templ.Attributes{"aria-label":"Sign in to mark as interested — " + name}}) {
+			@layouts.Icon("interests")<span>Sign in to mark as interested</span>
 		}
 	} else {
 		<form method="post" action={ interestAction(id) } class="interest-form" data-interest-form data-interest-id={ id } data-interest-default={ view.DefaultVisibility } data-event-name={ name } data-interest-collection={ fmt.Sprint(isInterestsURL(returnURL)) } data-sign-in-url={ signInURL(EventSignInReturn(id, returnURL)) }>
@@ -37,7 +37,10 @@ templ InterestDetails(id string, view InterestView, returnURL string) {
 			if view.Error != "" {
 				<p class="field-note" role="status">{ view.Error }</p>
 			} else {
-				<p class="interest-count"><span data-interest-count={ id } hidden?={ view.States[id].Count == 0 }><strong>{ fmt.Sprint(view.States[id].Count) }</strong> { interestCountLabel(view.States[id].Count) }</span><span data-attendance-count={ id }>{ attendanceCounts(view.States[id]) }</span></p>
+				<p class="interest-count">
+					<span data-interest-count={ id } hidden?={ view.States[id].Count == 0 }><strong>{ fmt.Sprint(view.States[id].Count) }</strong> { interestCountLabel(view.States[id].Count) }</span><span data-attendance-count={ id }>{ attendanceCounts(view.States[id]) }</span>
+					<small class="interest-count-privacy">Counts can include private choices.</small>
+				</p>
 				if view.SignedIn {
 					<details class="interest-privacy" name="interest-privacy" data-interest-privacy hidden?={ !view.States[id].Interested }>
 						<summary>Change visibility</summary>
@@ -128,19 +131,24 @@ templ PublicInterestEvents(list interests.List, returnURL string) {
 }
 
 templ PublicParticipants(page EventPage) {
-	<p class="field-note">Interest counts include private choices. Only people who chose Public appear below.</p>
-	if !page.Interests.Enabled {
-		<p class="field-note">Event interest is unavailable on this server.</p>
-	} else if page.ParticipantsError != "" {
-		<p class="field-note" role="status">{ page.ParticipantsError }</p>
-	} else {
-		<div data-public-participants={ page.Detail.Item.ID } data-participants-return={ page.ReturnURL }>
-			@ParticipantList(page.Participants)
-			if page.Participants.NextCursor != nil {
-				<a class="text-link" href={ templ.URL(CollectionNextURL(participantsURL(page.Detail.Item.ID, page.ReturnURL), page.Participants.NextCursor)) }>See more public participants</a>
-			}
-		</div>
-	}
+	<section class="event-public-interest">
+		<h3>Public participants</h3>
+		if !page.Interests.Enabled {
+			<p class="field-note">Event interest is unavailable on this server.</p>
+		} else if page.ParticipantsError != "" {
+			<p class="field-note" role="status">{ page.ParticipantsError }</p>
+		} else {
+			<div data-public-participants={ page.Detail.Item.ID } data-participants-return={ page.ReturnURL }>
+				if len(page.Participants.Items) > 0 {
+					@ParticipantList(page.Participants)
+				}
+				if page.Participants.NextCursor != nil {
+					<a class="text-link" href={ templ.URL(CollectionNextURL(participantsURL(page.Detail.Item.ID, page.ReturnURL), page.Participants.NextCursor)) }>See more public participants</a>
+				}
+			</div>
+			<p class="sr-only" role="status" data-participants-status></p>
+		}
+	</section>
 }
 templ ParticipantList(list interests.Participants) {
 	if len(list.Items) == 0 {

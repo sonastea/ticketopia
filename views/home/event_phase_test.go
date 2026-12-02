@@ -59,7 +59,7 @@ func TestPhaseOfUsesTheEventsOwnDay(t *testing.T) {
 
 func TestDiscussionPanelFollowsPhaseAndKeepsVenueTipsApart(t *testing.T) {
 	after := renderNeighbor(t, DiscussionPanel("e", DiscussionView{Enabled: true, ViewerID: "v", Phase: PhaseAfter}, "/events/e?section=discussion"))
-	for _, want := range []string{"How was it? Share something that helps the next visitor.", "Tip for the next visitor:"} {
+	for _, want := range []string{"No questions or tips yet.", "Tip for the next visitor:"} {
 		if !strings.Contains(after, want) {
 			t.Errorf("after-show panel lacks %q", want)
 		}
@@ -67,9 +67,9 @@ func TestDiscussionPanelFollowsPhaseAndKeepsVenueTipsApart(t *testing.T) {
 	if strings.Contains(after, "What time should I arrive?") || strings.Contains(after, "From past shows") {
 		t.Error("after-show panel kept a before-show starter or an empty venue-tips section")
 	}
-	today := renderNeighbor(t, DiscussionPanel("e", DiscussionView{Enabled: true, Phase: PhaseToday}, "/events/e?section=discussion"))
-	if !strings.Contains(today, "Heading there tonight? Share a tip") {
-		t.Error("on-the-day empty line missing")
+	today := renderNeighbor(t, DiscussionPanel("e", DiscussionView{Enabled: true, ViewerID: "v", Phase: PhaseToday}, "/events/e?section=discussion"))
+	if !strings.Contains(today, "Tip for tonight:") {
+		t.Error("on-the-day composer starter missing")
 	}
 
 	long := strings.Repeat("Use the side door on Main Street. ", 20)
@@ -82,7 +82,7 @@ func TestDiscussionPanelFollowsPhaseAndKeepsVenueTipsApart(t *testing.T) {
 		}
 	}
 	// The tip doesn't join this event's own conversations or their count.
-	if strings.Contains(body, "visible</p>") || !strings.Contains(body, "No questions or tips yet") {
+	if strings.Contains(body, "visible</p>") || !strings.Contains(body, "No questions or tips for this event yet") {
 		t.Error("a venue tip counted toward the event's own conversations")
 	}
 	if strings.Contains(body, long) {

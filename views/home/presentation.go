@@ -154,9 +154,8 @@ type listContext struct {
 	// FirstPage links back to the newest items from a later cursor page; it is
 	// empty on the first page, which reserves "on this page" copy for later ones.
 	FirstPage string
-	Filtered  bool       // collection filters narrowed the results
-	ViewerID  string     // the signed-in viewer, whose own entry is marked on the event
-	Phase     EventPhase // the single event's date phase, for its empty line
+	Filtered  bool   // collection filters narrowed the results
+	ViewerID  string // the signed-in viewer, whose own entry is marked on the event
 }
 
 type listPlace int
@@ -1129,7 +1128,7 @@ var artBands = map[artSlot][]artBand{
 	artThumb:      {{"", 5.5, false, 1}},
 	artCollection: {{"42rem", 100, true, 16.0 / 9}, {"", 30, false, 16.0 / 9}},
 	artDetail:     {{"62rem", 100, true, 2}, {"", 50, false, 2}},
-	artHeader:     {{"", 14, false, 2}},
+	artHeader:     {{"42rem", 100, true, 2}, {"", 14, false, 2}},
 	// Stacked full width up to 48rem results (about 51rem of viewport), then
 	// the start of a full-row card, at most about 55% of a 120rem workspace.
 	artLead: {{"51rem", 100, true, 16.0 / 9}, {"", 40, false, 16.0 / 9}},

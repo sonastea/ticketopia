@@ -202,22 +202,22 @@ while they have fewer than three visible contributions, so others can welcome
 them. It is derived from visible post history, never stored, and never shown on
 replies or on removed or hidden posts.
 
-The empty question composer offers starters. They fill the field with editable
-text, move focus there and never publish. Without JavaScript they show as
-examples. See the [community list revamp](design/community-list-revamp.md).
+When there are no questions or tips, the event shows one status line and one
+action to open the composer or sign in. The composer offers starters that fill
+the field with editable text, move focus there and never publish. Without
+JavaScript they show as examples. See the [community list revamp](design/community-list-revamp.md).
 
 ## Event-phase prompts and venue tips
 
-The starters and the empty **Questions & tips** line follow the event's date in
-its own time zone. That is the event's zone, or its first venue's when the
-event's is blank or unknown. The server's own `Local` zone never counts.
+The starters follow the event's date in its own time zone. That is the event's
+zone, or its first venue's when the event's is blank or unknown. The server's
+own `Local` zone never counts.
 
-- **Before**, or when the date is unknown or unannounced: "First time at this
-  venue?", with starters about getting in, arrival time and the kind of show.
-- **On the day:** "Heading there tonight? Share a tip", with starters about the
-  entrance, arrival and a tip for tonight.
-- **After:** "How was it? Share something that helps the next visitor", with
-  starters for a tip, getting in and out, and what to do differently.
+- **Before**, or when the date is unknown or unannounced: getting in, arrival
+  time and the kind of show.
+- **On the day:** the entrance, arrival and a tip for tonight.
+- **After:** a tip for the next visitor, getting in and out, and what to do
+  differently.
 
 Without a usable time zone, the day counts from one day before to one day after
 UTC's date, so no event switches early. These are prompts only: nothing records

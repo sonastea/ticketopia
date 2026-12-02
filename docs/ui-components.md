@@ -304,11 +304,11 @@ title, date, time, and venue. Tickets and Save lead; the viewer's same-night
 heads-up belongs with their attendance controls. “Who can see this?” discloses
 the longer explanation. Open event page lives in the desktop preview toolbar;
 writing a recommendation starts inside Recommendations.
-Overview puts supplied entry notices alongside the event facts, before the
-attendance controls. Reminder settings and sending a pick sit under **More
-actions**, which disappears when neither action is available. Narrow ticket
-ticket actions stay inline, retaining the provider name even when the repeated
-price is omitted.
+Section links follow the event facts. Overview shows supplied entry notices
+before the ticket action. Attendance, reminders and picks follow the active
+section under **Your plans**. The **Reminders** and **Picks** disclosure names
+the available actions. Narrow ticket actions stay inline and retain the
+provider name when the repeated price is omitted.
 On phones, the main navigation follows the event content, leaving section
 links unobstructed. The header also stays in flow on short or enlarged-text
 event views. Section links still switch content with reduced motion enabled.

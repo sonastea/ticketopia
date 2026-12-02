@@ -6,6 +6,7 @@ one entry per feature. Related changes stay in the same feature document. Browse
 
 - 2026-12-01 — [App-wide rework](changes/app-rework.md)
 - 2026-12-01 — [Private saved events](changes/saved-events.md)
+- 2026-12-01 — [Positive event communities](changes/event-communities.md)
 - 2026-11-30 — [Same-night heads-up](changes/same-night.md)
 - 2026-11-30 — [Event discovery](changes/discovery.md)
 - 2026-11-30 — [Reliable event history](changes/event-history.md)
@@ -15,7 +16,6 @@ one entry per feature. Related changes stay in the same feature document. Browse
 - 2026-11-28 — [Agent tools (MCP)](changes/app-mcp.md)
 - 2026-11-28 — [Followed discussions](changes/followed-discussions.md)
 - 2026-11-28 — [Discovery passport](changes/discovery-passport.md)
-- 2026-11-28 — [Positive event communities](changes/event-communities.md)
 - 2026-11-26 — [Authentication and accounts](changes/accounts.md)
 - 2026-11-26 — [Container deployment](changes/deployment.md)
 - 2026-11-24 — [Personal radar and reminders](changes/personal-radar.md)

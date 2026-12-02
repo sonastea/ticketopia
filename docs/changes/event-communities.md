@@ -4,6 +4,16 @@
 
 ## Unreleased
 
+### 2026-12-01 — Quieter event sections
+
+- Section links and recovery follow the event facts, and compact artwork
+  follows ticket actions. Shortcuts connect long sections to plans. A successful
+  keyboard retry returns focus to the selected link. Empty states pair one short
+  status with one action. Composers explain public posting, positive interest
+  counts explain private choices, and the roster announces updates. Overview
+  leads with practical details when the event description is missing. See
+  [event presentation guidance](../design-guidelines.md#event-presentation).
+
 ### 2026-11-28 — Going and Went
 
 - Interested now has later stages: **I'm going** before the event, then **Did
@@ -87,13 +97,3 @@
   (desktop/phone, JavaScript off, forced colours, 200% text at 320px, axe). See
   [open questions](../event-discussions.md#open-questions-same-question-and-first-post)
   and the [revamp plan](../design/community-list-revamp.md).
-
-### 2026-11-21 — Community card actions
-
-- Community recommendation and conversation cards end in an action bar instead
-  of two underlined links: a soft-plum primary button (Recommendations, or Open
-  conversation with its reply count) and a ghost companion (See all, or Questions
-  & tips). Destinations and accessible names are unchanged.
-- Community card bylines follow the event's quote cards: the ink name link, then
-  a muted "recommends this event" line with any app. Community, conversation and
-  profile event titles are ink like Discover's (plum and underlined on hover).
