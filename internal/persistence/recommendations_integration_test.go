@@ -302,7 +302,11 @@ func TestMariaDBRecommendationEventListCountSharesSnapshot(t *testing.T) {
 	if _, _, err := p.Recommendations().Set(t.Context(), owner.ID, detail, "The only endorsement"); err != nil {
 		t.Fatal(err)
 	}
-	items, count, err := p.Recommendations().eventList(t.Context(), detail.Item.ID, recommendations.Query{Limit: 20}, func(ctx context.Context) error {
+	older, err := p.Activity().Counts(t.Context(), []string{detail.Item.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, count, asOf, err := p.Recommendations().eventList(t.Context(), detail.Item.ID, recommendations.Query{Limit: 20}, func(ctx context.Context) error {
 		return other.Recommendations().Remove(ctx, owner.ID, detail.Item.ID)
 	})
 	if err != nil {
@@ -310,5 +314,9 @@ func TestMariaDBRecommendationEventListCountSharesSnapshot(t *testing.T) {
 	}
 	if count < len(items) {
 		t.Fatalf("mixed committed states: returned %d endorsements but total count=%d", len(items), count)
+	}
+	fresh, err := p.Activity().Counts(t.Context(), []string{detail.Item.ID})
+	if err != nil || !asOf.After(older.AsOf) || !fresh.AsOf.After(asOf) {
+		t.Fatalf("list timestamp must fall between activity reads: older=%v list=%v fresh=%v err=%v", older.AsOf, asOf, fresh.AsOf, err)
 	}
 }

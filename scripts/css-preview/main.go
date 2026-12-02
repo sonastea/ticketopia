@@ -18,6 +18,7 @@ import (
 	"github.com/sonastea/ticketopia/internal/recommendations"
 	"github.com/sonastea/ticketopia/views/account"
 	"github.com/sonastea/ticketopia/views/home"
+	"github.com/sonastea/ticketopia/views/layouts"
 )
 
 func main() {
@@ -61,7 +62,11 @@ func main() {
 	})
 	render := func(w http.ResponseWriter, r *http.Request, component templ.Component) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		if err := component.Render(r.Context(), w); err != nil {
+		ctx := r.Context()
+		if r.URL.Query().Get("live") == "true" {
+			ctx = layouts.WithLiveActivity(ctx)
+		}
+		if err := component.Render(ctx, w); err != nil {
 			log.Print(err)
 		}
 	}
@@ -114,6 +119,15 @@ func main() {
 			Discussions:     search.Discussions,
 			Participants:    search.Participants,
 		}
+		if r.URL.Query().Get("live") == "true" {
+			count := len(page.Recommendations.List.Items)
+			if r.URL.Query().Get("activity") == "none" {
+				count = 0
+				page.Recommendations.List.Items = nil
+			}
+			page.Recommendations.List.Count = &count
+			page.Recommendations.List.AsOf = now
+		}
 		if r.PathValue("id") == longEvent.ID {
 			page.Detail.Item = longEvent
 		}
@@ -160,6 +174,13 @@ func main() {
 		} else {
 			render(w, r, home.Event(page))
 		}
+	})
+	mux.HandleFunc("GET /events/{id}/recommendations", func(w http.ResponseWriter, r *http.Request) {
+		list := search.Recommendations.List
+		if r.URL.Query().Get("activity") == "none" {
+			list.Items = nil
+		}
+		render(w, r, home.EventRecommendations(event, list, r.URL.RequestURI(), r.URL.Query().Get("return_to")))
 	})
 	mux.HandleFunc("GET /community", func(w http.ResponseWriter, r *http.Request) {
 		render(w, r, home.Community(home.CommunityPage{

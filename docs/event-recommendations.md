@@ -10,6 +10,11 @@ with accounts and MariaDB, unless explicitly disabled. It announces only first-e
 optional first name or Someone. Withdrawal removes eligibility atomically; edits,
 retries and republishing never announce again. Event/profile attribution remains
 the existing public display-name contract, disclosed alongside the live audience.
+When a newer live count differs from the event section’s loaded count, the section
+flags the change beside **See latest recommendations**. That link opens the latest
+public list. The count and cards remain a single snapshot and the editor keeps
+its draft and focus. A matching count alone doesn’t confirm that the same
+recommendations are still present.
 
 ## Setup and upgrade
 

@@ -87,10 +87,10 @@ func (r *recommendationStub) Remove(_ context.Context, owner, id string) error {
 	delete(r.items[owner], id)
 	return nil
 }
-func (r *recommendationStub) EventList(ctx context.Context, id string, q recommendations.Query) ([]recommendations.Item, int, error) {
+func (r *recommendationStub) EventList(ctx context.Context, id string, q recommendations.Query) ([]recommendations.Item, int, time.Time, error) {
 	items, err := r.List(ctx, "", id, q)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, time.Time{}, err
 	}
 	count := 0
 	for _, items := range r.items {
@@ -98,7 +98,7 @@ func (r *recommendationStub) EventList(ctx context.Context, id string, q recomme
 			count++
 		}
 	}
-	return items, count, nil
+	return items, count, time.Time{}, nil
 }
 func (r *recommendationStub) List(_ context.Context, owner, event string, q recommendations.Query) ([]recommendations.Item, error) {
 	r.listCalls++

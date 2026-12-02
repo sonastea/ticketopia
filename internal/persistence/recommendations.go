@@ -280,33 +280,36 @@ func (r *RecommendationRepository) List(ctx context.Context, owner, event string
 
 // EventList reads an event's page and its total from one committed state, so
 // a concurrent withdrawal cannot leave the total smaller than the page.
-func (r *RecommendationRepository) EventList(ctx context.Context, event string, q recommendations.Query) ([]recommendations.Item, int, error) {
+func (r *RecommendationRepository) EventList(ctx context.Context, event string, q recommendations.Query) ([]recommendations.Item, int, time.Time, error) {
 	return r.eventList(ctx, event, q, nil)
 }
 
 // afterPage, when set, runs between the page and count reads.
-func (r *RecommendationRepository) eventList(ctx context.Context, event string, q recommendations.Query, afterPage func(context.Context) error) ([]recommendations.Item, int, error) {
+func (r *RecommendationRepository) eventList(ctx context.Context, event string, q recommendations.Query, afterPage func(context.Context) error) ([]recommendations.Item, int, time.Time, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.timeout)
 	defer cancel()
 	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
-		return nil, 0, safeError("recommendation collection", err)
+		return nil, 0, time.Time{}, safeError("recommendation collection", err)
 	}
 	defer tx.Rollback()
 	items, err := listRecommendations(ctx, tx, "", event, q)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, time.Time{}, err
 	}
 	if afterPage != nil {
 		if err := afterPage(ctx); err != nil {
-			return nil, 0, err
+			return nil, 0, time.Time{}, err
 		}
 	}
 	var count int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM event_recommendations WHERE event_id=? AND withdrawn_at IS NULL`, event).Scan(&count); err != nil {
-		return nil, 0, safeError("recommendation count", err)
+	var asOf time.Time
+	// Use the same clock as activity counts. Timestamp the end of the read
+	// conservatively so counts sampled before this page never flag it as stale.
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*), UTC_TIMESTAMP(6) FROM event_recommendations WHERE event_id=? AND withdrawn_at IS NULL`, event).Scan(&count, &asOf); err != nil {
+		return nil, 0, time.Time{}, safeError("recommendation count", err)
 	}
-	return items, count, nil
+	return items, count, asOf, nil
 }
 
 func listRecommendations(ctx context.Context, db interface {

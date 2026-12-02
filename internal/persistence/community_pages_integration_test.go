@@ -115,7 +115,7 @@ func TestMariaDBCommunityPagesMatchSingleReads(t *testing.T) {
 	})
 	t.Run("recommendations/one event", func(t *testing.T) {
 		count := statementCounter(t, p)
-		items, total, err := p.Recommendations().EventList(t.Context(), shared, recommendations.Query{Limit: 20})
+		items, total, _, err := p.Recommendations().EventList(t.Context(), shared, recommendations.Query{Limit: 20})
 		if got := count(); err != nil || got != 2 || len(items) != 21 || total != 30 {
 			t.Fatalf("event list: rows=%d total=%d statements=%d err=%v", len(items), total, got, err)
 		}

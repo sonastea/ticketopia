@@ -163,7 +163,7 @@ func assertNeighborURL(t *testing.T, raw, path, section, origin string) {
 // the action available there, and say "on this page" only after the first page.
 func TestEmptyStatesMatchTheirContext(t *testing.T) {
 	zero := 0
-	none := recommendations.List{Count: &zero}
+	none := recommendations.List{Count: &zero, AsOf: time.Unix(1, 0)}
 	for _, tc := range []struct {
 		name      string
 		component templ.Component
@@ -174,7 +174,7 @@ func TestEmptyStatesMatchTheirContext(t *testing.T) {
 		// Discover's own results cursor is not a conversation page.
 		{"preview questions, signed in", DiscussionPanel("e", DiscussionView{Enabled: true, ViewerID: "v"}, "/?city=Berlin&cursor=results&selected_event=e"), []string{"No questions or tips yet", "Ask a question or share a tip", "For example:"}, ""},
 		{"later event questions", DiscussionPanel("e", DiscussionView{Enabled: true}, "/events/e/discussions?cursor=next&return_to=%2F"), []string{"No more conversations on this page"}, "/events/e/discussions?return_to=%2F"},
-		{"event recommendations", RecommendationPanel("e", RecommendationView{Enabled: true, List: none}, "/events/e?section=community"), []string{"No recommendations yet", "Sign in to recommend", `data-live-empty="e"`, "data-live-total"}, ""},
+		{"event recommendations", RecommendationPanel("e", RecommendationView{Enabled: true, List: none}, "/events/e?section=community"), []string{"No recommendations yet", "Sign in to recommend", `data-recommendation-snapshot="0"`, `data-recommendation-latest hidden`}, ""},
 		{"community recommendations", CommunityRecommendationList(recommendations.Feed{}, "/community", communityContext("/community", "", "", "")), []string{"No recommendations yet", "Find an event to recommend"}, "/"},
 		{"filtered recommendations", CommunityRecommendationList(recommendations.Feed{}, "/community?city=Berlin", communityContext("/community?city=Berlin", "Berlin", "", "")), []string{"No recommended events match these filters", "Reset filters"}, "/community"},
 		{"later recommendations", CommunityRecommendationList(recommendations.Feed{}, "/community?city=Berlin&cursor=next", communityContext("/community?city=Berlin&cursor=next", "Berlin", "", "")), []string{"No more recommendations on this page"}, "/community?city=Berlin"},

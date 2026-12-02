@@ -81,9 +81,10 @@ type FeedCursor struct {
 	EventID string    `json:"event_id"`
 }
 type List struct {
-	Items      []Item  `json:"items"`
-	NextCursor *string `json:"next_cursor"`
-	Count      *int    `json:"count,omitempty"`
+	Items      []Item    `json:"items"`
+	NextCursor *string   `json:"next_cursor"`
+	Count      *int      `json:"count,omitempty"`
+	AsOf       time.Time `json:"-"`
 }
 type Cursor struct {
 	Scope     string    `json:"scope"`
@@ -161,7 +162,7 @@ type Repository interface {
 	WithdrawAttributed(context.Context, string, string) (bool, error)
 	List(context.Context, string, string, Query) ([]Item, error)
 	// EventList returns an event's page and total from one committed state.
-	EventList(context.Context, string, Query) ([]Item, int, error)
+	EventList(context.Context, string, Query) ([]Item, int, time.Time, error)
 	Community(context.Context, Query) ([]EventGroup, error)
 }
 type Details interface {
@@ -388,12 +389,13 @@ func (s *Service) Event(ctx context.Context, id string, values url.Values) (List
 	if err != nil {
 		return List{}, err
 	}
-	items, count, err := s.repo.EventList(ctx, id, q)
+	items, count, asOf, err := s.repo.EventList(ctx, id, q)
 	if err != nil {
 		return List{}, err
 	}
 	list := page(items, scope, q)
 	list.Count = &count
+	list.AsOf = asOf
 	return list, nil
 }
 func (s *Service) Recent(ctx context.Context, values url.Values) (List, error) {

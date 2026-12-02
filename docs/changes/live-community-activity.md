@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 2026-12-02 — Consistent recommendations on events
+
+- When a live total differs from the loaded recommendations, the event section
+  links to the latest public list instead of changing only the count or replacing
+  cards mid-read. Recommendation drafts and focus stay in place. See
+  [public event recommendations](../event-recommendations.md).
+
 ### 2026-11-23 — Shared event totals on one replica
 
 - Event activity totals (`/api/v1/events/activity-counts` and stream counts) are

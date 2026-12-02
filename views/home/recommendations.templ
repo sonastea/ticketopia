@@ -18,11 +18,8 @@ templ RecommendationPanel(id string,v RecommendationView,returnURL string) {
 		} else {
 			{{ empty := v.ListError == "" && len(v.List.Items) == 0 }}
 			<div class={ ternary(empty, "event-section-empty", "note-list-head rec-list-head") }>
-				if empty {
-					<p data-live-empty={ id }>No recommendations yet. Your recommendation will be public.</p>
-				}
 				if v.List.Count != nil {
-					<p class="list-meta" data-live-total={ id } data-live-hide-zero hidden?={ *v.List.Count == 0 }><strong>{ fmt.Sprint(*v.List.Count) }</strong> { recommendationCountLabel(*v.List.Count) }</p>
+					<p class="list-meta" hidden?={ *v.List.Count == 0 }><strong>{ fmt.Sprint(*v.List.Count) }</strong> { recommendationCountLabel(*v.List.Count) }</p>
 				}
 				if v.Error != "" {
 					<p class="field-note" role="status">{ v.Error }</p>
@@ -35,11 +32,20 @@ templ RecommendationPanel(id string,v RecommendationView,returnURL string) {
 			if v.ListError != "" {
 				<p class="field-note" role="status">{ v.ListError }</p>
 			} else {
+				{{ hasSnapshot := v.List.Count != nil && !v.List.AsOf.IsZero() }}
+				<div>
+					if empty {
+						<p class="field-note mbs-3" data-recommendation-empty>No recommendations yet. Your recommendation will be public.</p>
+					}
+					if hasSnapshot {
+						<p class="field-note" role="status" data-recommendation-snapshot={ fmt.Sprint(*v.List.Count) } data-recommendation-as-of={ fmt.Sprint(v.List.AsOf.UnixMilli()) }></p>
+					}
+					if hasSnapshot || v.List.NextCursor != nil {
+						<a href={ templ.URL(recommendationListURL(id,returnOrigin(returnURL))) } class="text-link mbs-1 mbe-2" data-recommendation-latest hidden?={ v.List.NextCursor == nil }>See all recommendations</a>
+					}
+				</div>
 				if !empty {
-					@RecommendationList(v.List,listContext{Place:inEvent,EventID:id,ViewerID:v.ViewerID},returnURL)
-				}
-				if v.List.NextCursor != nil {
-					<a href={ templ.URL(recommendationListURL(id,returnOrigin(returnURL))) } class="text-link">See all recommendations</a>
+					@RecommendationList(v.List,listContext{Place:inEvent,ViewerID:v.ViewerID},returnURL)
 				}
 			}
 		}
@@ -110,7 +116,7 @@ templ RecommendationList(list recommendations.List,c listContext,returnURL strin
 		} else if c.Place==onProfile {
 			<p class="field-note">No public recommendations yet.</p>
 		} else {
-			<p data-live-empty={ c.EventID }>No one has recommended this event yet. If it's worth going to, be the first to say why.</p>
+			<p>No one has recommended this event yet. If it's worth going to, be the first to say why.</p>
 		}
 	} else if !c.showsEvent() {
 		// On the event itself, each recommendation is a quote card: the
@@ -442,7 +448,7 @@ templ EventRecommendations(event models.Event,list recommendations.List,paginati
 		<main id="main" class="destination-page account-page">
 			@DrilldownReturn(event.ID,"community",origin)
 			<h1>Recommendations for { event.Name }</h1><p class="event-date">{ startLabel(event.Start) }</p><p class="event-venue">{ venueLabel(event) }</p>
-			@RecommendationList(list,listContext{Place:inEvent,EventID:event.ID,FirstPage:laterPage(paginationURL,"cursor")},origin)
+			@RecommendationList(list,listContext{Place:inEvent,FirstPage:laterPage(paginationURL,"cursor")},origin)
 			if list.NextCursor!=nil {
 				<a href={ templ.URL(CollectionNextURL(paginationURL,list.NextCursor)) } class="text-link">More recommendations</a>
 			}

@@ -4,6 +4,7 @@ Recent feature histories, ordered by latest update, with at most 20 links and
 one entry per feature. Related changes stay in the same feature document. Browse
 [all feature histories](changes/) or open only the feature relevant to your task.
 
+- 2026-12-02 — [Live community activity](changes/live-community-activity.md)
 - 2026-12-01 — [App-wide rework](changes/app-rework.md)
 - 2026-12-01 — [Private saved events](changes/saved-events.md)
 - 2026-12-01 — [Positive event communities](changes/event-communities.md)
@@ -20,7 +21,6 @@ one entry per feature. Related changes stay in the same feature document. Browse
 - 2026-11-26 — [Container deployment](changes/deployment.md)
 - 2026-11-24 — [Personal radar and reminders](changes/personal-radar.md)
 - 2026-11-24 — [Private artist and venue follows](changes/follows.md)
-- 2026-11-23 — [Live community activity](changes/live-community-activity.md)
 - 2026-11-20 — [CI performance](changes/ci-performance.md)
 - 2026-11-19 — [Observability](changes/observability.md)
 - 2026-11-15 — [Local development services](changes/local-development.md)

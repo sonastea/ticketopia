@@ -401,6 +401,117 @@ const check = (name, value) => {assert.ok(value, name); report.checks.push(name)
       return style.position === 'static' && style.translate === 'none';
     }));
     await shortMotion.close();
+
+    const live = await browser.newPage({viewport: {width: 320, height: 568}, hasTouch: true, reducedMotion: 'reduce'});
+    live.on('pageerror', error => report.errors.push(error.message));
+    await live.route('**/api/v1/me/live-activity-preferences', route => route.fulfill({status: 401}));
+    await live.addInitScript(() => {
+      window.EventSource = class extends EventTarget {
+        constructor() { super(); window.recommendationStream = this; }
+        close() {}
+      };
+    });
+    const emitCount = (recommendation_count, as_of = '2026-10-07T12:01:00Z') => live.evaluate(({recommendation_count, as_of}) => {
+      recommendationStream.dispatchEvent(new MessageEvent('counts.snapshot', {
+        data: JSON.stringify({as_of, items: [{event_id: 'ticketmaster:CSS_0', recommendation_count, interested_count: 0}]}),
+      }));
+    }, {recommendation_count, as_of});
+    const liveURL = base + '/events/ticketmaster:CSS_0?section=community&live=true&return_to=%2Fcommunity';
+    await live.goto(liveURL + '&activity=none');
+    await live.waitForFunction(() => window.recommendationStream);
+    const recs = live.locator('[data-event-recommendations]');
+    const latest = recs.getByRole('link', {name: 'See latest recommendations'});
+    const empty = recs.locator('[data-recommendation-empty]');
+    const composer = recs.locator('[data-recommendation-editor] > summary');
+    const reason = recs.locator('textarea');
+    await emitCount(1, '2026-10-07T11:59:00Z');
+    check('A cached mismatch older than the rendered page does not flag it as stale', !await latest.isVisible() && await empty.isVisible());
+    await emitCount(0);
+    check('Matching live count preserves the empty state without a notice', await empty.isVisible() && !await latest.isVisible());
+    await composer.tap();
+    await reason.fill('Draft kept while the first recommendation arrives.');
+    const draftTop = await reason.evaluate(node => node.getBoundingClientRect().top + scrollY);
+    await emitCount(1);
+    check('First live recommendation reveals a link instead of a count with no cards',
+      await latest.isVisible() && !await empty.isVisible() && !await recs.locator('.list-meta').isVisible() &&
+      (await recs.getByRole('status').textContent()).includes('doesn’t show the latest recommendations'));
+    check('First live recommendation keeps the open editor in place',
+      await reason.inputValue() === 'Draft kept while the first recommendation arrives.' &&
+      await reason.evaluate((node, top) => node === document.activeElement &&
+        node.getBoundingClientRect().top + scrollY === top, draftTop));
+    await composer.tap();
+    await latest.focus();
+    await emitCount(0);
+    check('Matching count after a live change does not remove the focused link',
+      await latest.evaluate(node => node === document.activeElement && !node.hidden));
+    if (out) {
+      const file = path.join(out, 'recommendations-update-phone.png');
+      await live.screenshot({path: file});
+      report.screenshots.push(file);
+    }
+    await latest.press('Enter');
+    await live.waitForURL('**/recommendations?return_to=%2Fcommunity');
+    check('Latest recommendations opens the existing public list with the browsing origin',
+      await live.locator('.rec-card').count() === 1);
+
+    await live.goto(liveURL);
+    await live.waitForFunction(() => window.recommendationStream);
+    check('Returning from the public list restores the saved draft',
+      await reason.isVisible() && await reason.inputValue() === 'Draft kept while the first recommendation arrives.');
+    await reason.fill('Draft kept while another visitor withdraws.');
+    await emitCount(0);
+    check('Withdrawal leaves the count and card in the same snapshot, and preserves the active draft',
+      await latest.isVisible() && await recs.locator('.list-meta').textContent() === '1 recommendation' &&
+      await recs.locator('.rec-card').count() === 1 && await reason.inputValue() === 'Draft kept while another visitor withdraws.' &&
+      await reason.evaluate(node => node === document.activeElement));
+    await live.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+    await latest.focus();
+    check('Update link reflows at 200% and provides a 44px target',
+      await latest.evaluate(node => node.offsetHeight >= 44 && document.documentElement.scrollWidth <= innerWidth));
+    if (engine === 'chromium') {
+      await live.emulateMedia({forcedColors: 'active'});
+      await live.keyboard.press('Shift+Tab');
+      await live.keyboard.press('Tab');
+      check('Latest link has visible keyboard focus in forced colors',
+        await latest.evaluate(node => node === document.activeElement && getComputedStyle(node).outlineStyle !== 'none'));
+      await live.emulateMedia({forcedColors: 'none'});
+    }
+    if (process.env.AXE_SCRIPT) {
+      await live.addScriptTag({path: process.env.AXE_SCRIPT});
+      const violations = await live.evaluate(async () => (await axe.run()).violations.map(v => v.id));
+      check('Recommendations update accessibility: ' + violations.join(', '), violations.length === 0);
+      report.accessibility.push({name: 'recommendations-update', violations});
+    }
+    if (out) {
+      const enlarged = path.join(out, 'recommendations-update-enlarged.png');
+      await live.screenshot({path: enlarged});
+      report.screenshots.push(enlarged);
+      await live.evaluate(() => { document.documentElement.style.fontSize = ''; });
+      await composer.click();
+      await live.setViewportSize({width: 1280, height: 900});
+      const desktop = path.join(out, 'recommendations-update-desktop.png');
+      await live.screenshot({path: desktop, fullPage: true});
+      report.screenshots.push(desktop);
+    }
+    await live.setViewportSize({width: 390, height: 844});
+    await live.route('**/recommendations?return_to=%2Fcommunity', async route => {
+      const response = await route.fetch({url: route.request().url() + '&activity=none'});
+      await route.fulfill({response});
+    });
+    await latest.tap();
+    await live.waitForURL('**/recommendations?return_to=%2Fcommunity');
+    check('Touch opens the current empty list after a withdrawal',
+      await live.getByText('No one has recommended this event yet.', {exact: false}).isVisible() &&
+      !await live.locator('.rec-card').count());
+    await live.close();
+    const nativeRecommendations = await browser.newPage({javaScriptEnabled: false, viewport: {width: 390, height: 844}});
+    await nativeRecommendations.goto(liveURL);
+    check('Without JavaScript the recommendation snapshot and native composer remain usable',
+      await nativeRecommendations.locator('.rec-card').count() === 1 &&
+      await nativeRecommendations.locator('[data-recommendation-editor] > summary').isVisible() &&
+      await nativeRecommendations.locator('[data-recommendation-latest]').isHidden());
+    await nativeRecommendations.close();
+
     check('No browser runtime errors', !report.errors.length);
     if (out) fs.writeFileSync(path.join(out, 'event-discovery-checks.json'), JSON.stringify(report, null, 2));
     console.log(JSON.stringify({checks: report.checks.length, accessibility: report.accessibility.length, screenshots: report.screenshots.length}));

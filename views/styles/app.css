@@ -2732,7 +2732,7 @@ html:has(.filter-sheet:modal) {
   font-size: .875rem;
 }
 .saved-update > .text-link { display: inline-flex; align-items: center; min-block-size: 2.75rem; }
-.saved-update > .text-link:active { color: var(--brand-active); }
+:is(.saved-update > .text-link, [data-recommendation-latest]):active { color: var(--brand-active); }
 .context-thread h2 { font-size: 1.125rem; margin-block-start: 1.5rem; }
 .context-thread .discussion-reply-composer { margin-block-start: 1.5rem; }
 .discussion-list .recommendation-copy > .text-link { display: flex; align-items: center; min-block-size: 2.75rem; }

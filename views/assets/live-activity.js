@@ -253,17 +253,27 @@
   const applyCounts = data => {
     setHidden(node('count-status'), true);
     const totals = byEvent('[data-live-total]', 'liveTotal');
-    const empties = byEvent('[data-live-empty]', 'liveEmpty');
+    const panels = byEvent('[data-event-recommendations]', 'eventRecommendations');
     const interests = byEvent('[data-interest-count]', 'interestCount');
     const recommendations = byEvent('[data-live-recommendation-count]', 'liveRecommendationCount');
+    const asOf = Date.parse(data.as_of);
     for (const item of data.items || []) {
       for (const element of totals.get(item.event_id) || []) {
         setCount(element, item.recommendation_count, item.recommendation_count === 1 ? ' recommendation' : ' recommendations');
-        // An event's own count stays hidden at zero; its empty state says so instead.
-        if (element.hasAttribute('data-live-hide-zero')) setHidden(element, item.recommendation_count === 0);
         delete element.dataset.countsStale;
       }
-      for (const element of empties.get(item.event_id) || []) setHidden(element, item.recommendation_count > 0);
+      for (const panel of panels.get(item.event_id) || []) {
+        const status = panel.querySelector('[data-recommendation-snapshot]');
+        if (!status || status.textContent || !(asOf > Number(status.dataset.recommendationAsOf)) ||
+            Number(status.dataset.recommendationSnapshot) === item.recommendation_count) continue;
+        // Once out of date, a matching count cannot prove the cards match again.
+        const empty = panel.querySelector('[data-recommendation-empty]');
+        if (empty) empty.hidden = true;
+        status.textContent = 'This section doesn’t show the latest recommendations.';
+        const latest = panel.querySelector('[data-recommendation-latest]');
+        latest.textContent = 'See latest recommendations';
+        latest.hidden = false;
+      }
       for (const element of interests.get(item.event_id) || []) {
         setCount(element, item.interested_count, item.interested_count === 1 ? ' person interested' : ' people interested');
         setHidden(element, item.interested_count === 0); delete element.dataset.countsStale;
