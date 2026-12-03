@@ -299,7 +299,6 @@ func Scope(p accounts.Preferences, now time.Time) radar.Scope {
 // what counts is tested without a database.
 func Build(d Dataset, scope radar.Scope) Passport {
 	venues, genres := map[string]*Entry{}, map[string]*Entry{}
-	type seen struct{ saved, interested, attended, recommended bool }
 	add := func(m map[string]*Entry, kind, id, name string, at time.Time) *Entry {
 		e := m[id]
 		if e == nil {

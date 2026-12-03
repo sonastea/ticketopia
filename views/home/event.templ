@@ -456,17 +456,6 @@ templ EventHistory(history *models.EventHistory) {
 	}
 }
 
-templ TicketDetails(event models.Event) {
-	{{ stale := event.Meta != nil && event.Meta.Stale }}
-	<div class="ticket-details">
-		@EventPriceFacts(event, stale)
-		if sale := saleLabel(event); sale != "" && !stale && !saleWithdrawn(event.Status) {
-			<p class="sale-date">{ sale }</p>
-		}
-		@TicketAction(event, stale)
-	</div>
-}
-
 templ TicketAction(event models.Event, stale bool) {
 	if event.Source.URL != "" {
 		if label := ticketReviewLabel(event.Status, stale); label != "" {

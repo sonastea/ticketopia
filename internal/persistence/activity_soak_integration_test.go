@@ -476,11 +476,10 @@ func TestMariaDBActivityDeploymentSoak(t *testing.T) {
 	})
 	// Samples: proxy connections, database sessions and container memory.
 	type sample struct {
-		at                 time.Time
-		proxy, db          float64
-		memory             [3]float64
-		hasMemory          bool
-		streams, connected int
+		at        time.Time
+		proxy, db float64
+		memory    [3]float64
+		hasMemory bool
 	}
 	var samplesMu sync.Mutex
 	samples := []sample{}

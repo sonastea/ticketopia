@@ -354,9 +354,6 @@ func (s *Service) ownerSnapshot(ctx context.Context, owner string, filter Filter
 func (s *Service) serverNow(now time.Time) time.Time {
 	return s.index.data.AsOf.Add(now.Sub(s.readAt))
 }
-func (s *Service) selectCached(ctx context.Context, f Filters) (Snapshot, error) {
-	return s.selectOwnerCached(ctx, f, "")
-}
 func (s *Service) selectOwnerCached(ctx context.Context, f Filters, owner string) (Snapshot, error) {
 	if f.Connections.Mode == "any" {
 		s.mu.Lock()

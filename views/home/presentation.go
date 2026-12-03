@@ -565,13 +565,6 @@ func eventPageTitle(page EventPage) string {
 	return page.Detail.Item.Name
 }
 
-func activityCount(count int, singular, plural string) string {
-	if count == 1 {
-		return "1 " + singular
-	}
-	return fmt.Sprintf("%d %s", count, plural)
-}
-
 func eventURL(id, section, returnURL string) string {
 	values := url.Values{}
 	if returnURL != "" && returnURL != "/" {

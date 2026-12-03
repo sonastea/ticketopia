@@ -171,7 +171,6 @@
 .account-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
 .account-notice { padding: 1rem; margin-block: 1rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--brand-soft); color: var(--brand-dark); }
 .account-section > .account-notice { margin-block: 0; }
-.account-aside-note { margin-block-start: 2rem; }
 /* Profile: who you are to others first, editing beside it when there's room. */
 .profile-layout, .privacy-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 2.5rem 3rem; align-items: start; }
 .profile-overview { display: grid; gap: 2rem; min-inline-size: 0; }
@@ -2032,8 +2031,6 @@ html:has(.filter-sheet:modal) {
   max-inline-size: calc(100% - .5rem);
   padding-inline: .25rem;
 }
-.row-activity-links { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; }
-.row-activity-links a { display: inline-flex; align-items: center; min-block-size: 2.75rem; font-size: .8125rem; }
 
 .event-copy h3 {
   margin-block: .1rem .15rem;
@@ -2116,7 +2113,7 @@ html:has(.filter-sheet:modal) {
   cursor: pointer;
 }
 
-:is(.event-metadata, .event-summary, .ticket-price) {
+:is(.event-metadata, .event-summary) {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -2176,25 +2173,6 @@ html:has(.filter-sheet:modal) {
   font-weight: 650;
   color: var(--warning);
   font-variant-numeric: tabular-nums;
-}
-
-.extra-metadata {
-  font-size: .75rem;
-  color: var(--muted-warm);
-  margin-block-start: .2rem;
-}
-
-.extra-metadata summary {
-  display: flex;
-  align-items: center;
-  min-block-size: 2.75rem;
-  inline-size: fit-content;
-  text-decoration: underline;
-  text-underline-offset: .2em;
-}
-
-.extra-metadata p {
-  margin-block-end: .5rem;
 }
 
 .event-action-group {
@@ -2426,32 +2404,6 @@ html:has(.filter-sheet:modal) {
   margin-block-start: .25rem;
 }
 
-.detail-link {
-  display: inline-flex;
-  align-items: center;
-  gap: .35rem;
-  min-block-size: 2.75rem;
-  padding-block: .3rem;
-  padding-inline: .5rem .2rem;
-  margin-inline-start: auto;
-  color: var(--brand);
-  font-size: .8125rem;
-  font-weight: 750;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .detail-link:hover { text-decoration: underline; }
-}
-
-.detail-link .icon {
-  inline-size: 1.25em;
-}
-
-.context-jump {
-  display: none;
-  font-size: .75rem;
-}
-
 .pagination {
   padding-block: 1.5rem;
   padding-inline: 0;
@@ -2613,23 +2565,6 @@ html:has(.filter-sheet:modal) {
   margin-inline: 0;
   font-weight: 750;
   font-size: .8125rem;
-}
-
-.icon-button {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  inline-size: 2.75rem;
-  min-block-size: 2.75rem;
-  border-radius: .5rem;
-  color: var(--muted-warm);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .icon-button:hover {
-    background: var(--brand-soft);
-    color: var(--brand);
-  }
 }
 
 .context-heading {
@@ -2985,7 +2920,7 @@ html:has(.filter-sheet:modal) {
   min-block-size: 2.75rem;
 }
 
-.context-back, .row-detail-link {
+.context-back {
   display: inline-flex;
   align-items: center;
   gap: .5rem;
@@ -3138,19 +3073,6 @@ html:has(.filter-sheet:modal) {
   display: none;
 }
 
-.ticket-details {
-  border-block-start: 1px solid var(--line);
-  padding-block-start: 1.25rem;
-}
-
-.ticket-price {
-  justify-content: space-between;
-}
-
-.ticket-price strong {
-  font-size: .9375rem;
-}
-
 .sale-date, .discussion-attribution time {
   font-variant-numeric: tabular-nums;
 }
@@ -3198,7 +3120,7 @@ html:has(.filter-sheet:modal) {
   gap: .5rem 1.5rem;
 }
 
-.event-main, .event-side {
+.event-main {
   min-inline-size: 0;
 }
 
@@ -3240,23 +3162,6 @@ html:has(.filter-sheet:modal) {
 
 .event-summary .event-status {
   font-size: .875rem;
-}
-
-.event-side {
-  margin-block-start: 2rem;
-  padding: 1.5rem;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-
-.event-side > h2 {
-  margin-block-end: 1.25rem;
-}
-
-.event-side .ticket-details {
-  border: 0;
-  padding: 0;
 }
 
 .destination-page {
@@ -3572,34 +3477,6 @@ html:has(.filter-sheet:modal) {
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
-  }
-  .event-row[data-selected="true"] .context-jump {
-    display: inline-flex;
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: clip;
-    clip-path: inset(50%);
-  }
-  .event-row[data-selected="true"] .context-jump:focus {
-    inset-inline-end: .75rem;
-    inset-block-end: .5rem;
-    inline-size: auto;
-    block-size: auto;
-    clip-path: none;
-    overflow: visible;
-    padding-block: .4rem;
-    padding-inline: .6rem;
-    background: var(--brand-soft);
-  }
-  .event-page-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 18rem;
-    gap: 2rem;
-  }
-  .event-side {
-    margin-block-start: 0;
-    align-self: start;
   }
 }
 

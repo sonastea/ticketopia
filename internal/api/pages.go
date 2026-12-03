@@ -272,9 +272,3 @@ func (a *api) loadEventCommunity(c echo.Context, page *home.EventPage) {
 		}
 	}
 }
-
-func destinationHandler(active, title string) echo.HandlerFunc {
-	return func(c echo.Context) error {
-		return render(c, http.StatusOK, home.Destination(active, title))
-	}
-}

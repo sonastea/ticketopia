@@ -389,14 +389,13 @@ func durationPercentile(values []time.Duration, p int) time.Duration {
 
 // capacityMonitor samples every service's gauges throughout a scenario.
 type capacityMonitor struct {
-	mu                          sync.Mutex
-	bytes, cohorts, owners      int64
-	pending, jobs, streams      int
-	heap                        uint64
-	stop                        context.CancelFunc
-	done                        chan struct{}
-	samples                     int
-	streamLimitHits, queueLimit uint64
+	mu                     sync.Mutex
+	bytes, cohorts, owners int64
+	pending, jobs, streams int
+	heap                   uint64
+	stop                   context.CancelFunc
+	done                   chan struct{}
+	samples                int
 }
 
 func monitorCapacity(ctx context.Context, services []*activity.Service) *capacityMonitor {

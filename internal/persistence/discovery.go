@@ -573,15 +573,6 @@ func areaCoverageAtTx(ctx context.Context, tx *sql.Tx, q discovery.Query, freshF
 	return meta, refresh, stamp, due, nil
 }
 
-func coverageTx(ctx context.Context, tx *sql.Tx, q discovery.Query, freshFor time.Duration) (models.Freshness, bool, error) {
-	meta, refresh, _, err := coverageStampTx(ctx, tx, q, freshFor)
-	return meta, refresh, err
-}
-
-func coverageStampTx(ctx context.Context, tx *sql.Tx, q discovery.Query, freshFor time.Duration) (models.Freshness, bool, coverageStamp, error) {
-	return coverageStampAtTx(ctx, tx, q, freshFor, time.Time{})
-}
-
 func coverageStampAtTx(ctx context.Context, tx *sql.Tx, q discovery.Query, freshFor time.Duration, now time.Time) (models.Freshness, bool, coverageStamp, error) {
 	queryNow := now
 	if now.IsZero() {
