@@ -119,7 +119,9 @@ fs.mkdirSync(out, {recursive: true});
     check('Digest is not interactive',await page.locator('[name="weekly_digest"]').count()===0);
     check('Preferences do not advertise future digests',!(await page.locator('main').innerText()).includes('Weekly discovery digest'));
     check('Email permission has local help',await page.getByRole('checkbox',{name:'Email me on-sale reminders',exact:true}).getAttribute('aria-describedby')==='email-reminders-help');
-    check('Pause explains both channels',(await page.locator('#notification-pause-help').innerText()).includes('on-sale emails and reply updates'));
+    // Name each channel the pause stops, not one exact sentence.
+    const pauseHelp=await page.locator('#notification-pause-help').innerText();
+    check('Pause explains every channel',['live activity','on-sale emails','reply updates','Helpful updates'].every(channel=>pauseHelp.includes(channel)));
     check('Delivery details start collapsed',!await page.locator('details').filter({has:page.getByText('About email delivery',{exact:true})}).evaluate(el=>el.open));
     const emailPermission=page.getByRole('checkbox',{name:'Email me on-sale reminders',exact:true});
     const permissionBefore=await emailPermission.isChecked();

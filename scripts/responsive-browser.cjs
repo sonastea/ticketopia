@@ -12,7 +12,9 @@ fs.mkdirSync(out, {recursive: true});
 (async () => {
   const browser = await chromium.launch({headless: true, executablePath: process.env.CHROMIUM_EXECUTABLE});
   try {
-    const owner = await browser.newContext({viewport: {width: 1440, height: 1000}});
+    // Its pages route requests, so block the service worker (docs/ui-components.md):
+    // a controlled page's requests otherwise go through it, out of page.route's reach.
+    const owner = await browser.newContext({viewport: {width: 1440, height: 1000}, serviceWorkers: 'block'});
     const other = await browser.newContext();
     const guest = await browser.newContext();
     for (const [context, token] of [[owner, process.env.SAVED_FIXTURE_TOKEN], [other, process.env.SAVED_OTHER_TOKEN]]) {
@@ -246,7 +248,7 @@ fs.mkdirSync(out, {recursive: true});
     await page.goBack(); await settled();
     check('Back restores event/section identity', new URL(page.url()).searchParams.get('selected_event') === id && (new URL(page.url()).searchParams.get('section') || 'overview') === 'overview');
     // Real touch controls, keyboard resizing, and forced-colors/reduced-motion focus.
-    const touch = await browser.newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
+    const touch = await browser.newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true, serviceWorkers: 'block'});
     await touch.addCookies([{name: 'ticketopia_session', value: process.env.SAVED_FIXTURE_TOKEN, url: base}]);
     const touchPage = await touch.newPage(); await touchPage.goto(base + process.env.SAVED_SEARCH_PATH);
     await touchPage.locator('.event-link').first().tap(); await touchPage.locator('.context-heading h2').waitFor();
