@@ -291,11 +291,16 @@ func runActivityBrowser(t *testing.T, script string) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		old := &Pool{db: db, config: f.migration}
-		auth := accounts.New(old.Accounts(), accountProviderFixture{})
-		_, _ = loginAccount(t, auth, "saved-browser") // v16 default: paused
-		other, _ := loginAccount(t, auth, "saved-browser-other")
-		execSQL(t, db, `UPDATE accounts SET notifications_paused=FALSE WHERE account_id=?`, other.ID)
+		// Seed the v16 rows directly: today's account code reads columns
+		// added after v16. Production sign-in below finds these identities.
+		for _, subject := range []string{"saved-browser", "saved-browser-other"} {
+			id := accounts.ID()
+			execSQL(t, db, `INSERT INTO accounts (account_id,email) VALUES (?,?)`, id, "same-email@example.com") // v16 default: paused
+			execSQL(t, db, `INSERT INTO account_identities (issuer,subject,account_id) VALUES (?,?,?)`, accounts.GoogleIssuer, subject, id)
+			if subject == "saved-browser-other" {
+				execSQL(t, db, `UPDATE accounts SET notifications_paused=FALSE WHERE account_id=?`, id)
+			}
+		}
 		db.Close()
 	}
 	f.migrate(t)

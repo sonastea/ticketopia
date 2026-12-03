@@ -63,7 +63,8 @@ const check = (label, value) => { assert.ok(value, label); checks.push(label); }
     check('Keyboard focus visible', await form.getByRole('button', { name: 'Apply', exact: true }).evaluate(el => getComputedStyle(el).outlineStyle !== 'none'));
     if (process.env.AXE_SCRIPT) { await page.addScriptTag({ path: process.env.AXE_SCRIPT }); check('Filter accessibility', (await page.evaluate(async () => (await axe.run(document.querySelector('[data-live-activity]'))).violations)).length === 0); }
     await form.getByLabel('City', { exact: true }).fill('No such city'); await form.getByRole('button', { name: 'Apply', exact: true }).click();
-    await page.waitForFunction(() => document.querySelector('[data-live-connection]').textContent.includes('match these filters'));
+    // Its text updates while hidden too; wait until the zero is actually shown.
+    await page.waitForFunction(() => { const empty = document.querySelector('[data-live-empty-state]'); return !empty.hidden && empty.textContent.includes('match these filters'); });
     check('Honest empty result', await root.locator('[data-live-list] li').count() === 0);
     await form.getByRole('button', { name: 'Reset filters', exact: true }).click();
     await page.waitForFunction(() => document.querySelectorAll('[data-live-list] li').length === 20);
@@ -103,7 +104,8 @@ const check = (label, value) => { assert.ok(value, label); checks.push(label); }
     const me = await (await owner.request.get(base + '/api/v1/me')).json();
     check('Private participation fixture', (await owner.request.put(base + '/api/v1/me/event-interests/ticketmaster:Browser_0', { data: { visibility: 'private' }, headers: { 'X-CSRF-Token': me.csrf_token } })).ok());
     await signed.goto(base + '/events/ticketmaster:Browser_0?section=community');
-    await signed.locator('[data-recommendation-editor] summary').click();
+    // The editor's own summary; it now nests a "Where it appears" disclosure.
+    await signed.locator('[data-recommendation-editor] > summary').click();
     const composer = signed.locator('[data-recommendation-form] textarea');
     await composer.fill('Keep this unsubmitted filter journey draft');
     await composer.evaluate(el => { window.fixtureComposer = el; });
@@ -121,8 +123,14 @@ const check = (label, value) => { assert.ok(value, label); checks.push(label); }
     await other.addCookies([{ name: 'ticketopia_session', value: process.env.SAVED_OTHER_TOKEN, url: base }]);
     const otherMe = await (await other.request.get(base + '/api/v1/me')).json();
     check('Other account publishes while composer is mounted', (await other.request.put(base + '/api/v1/me/event-recommendations/ticketmaster:Browser_0', { data: { reason: '' }, headers: { 'X-CSRF-Token': otherMe.csrf_token } })).ok());
-    await signed.waitForFunction(() => document.querySelector('[data-live-total="ticketmaster:Browser_0"] strong')?.textContent === '1', null, { timeout: 20000 });
-    check('Filtered activity keeps authoritative unfiltered counts', true);
+    // The event section keeps one snapshot of count and cards; a newer
+    // unfiltered count flags it and offers the latest list (eb81ce6).
+    await signed.waitForFunction(() => {
+      const panel = document.querySelector('[data-event-recommendations]');
+      const latest = panel?.querySelector('[data-recommendation-latest]');
+      return panel?.querySelector('[data-recommendation-snapshot]')?.textContent.includes('latest recommendations') && latest && !latest.hidden;
+    }, null, { timeout: 20000 });
+    check('Filtered activity still flags newer unfiltered counts', true);
     check('Count update preserves composer and participation', await composer.evaluate(el => el === window.fixtureComposer && el.value === 'Keep this unsubmitted filter journey draft') && await signed.locator('[data-interest-form]:not([data-interest-edit]) button').getAttribute('aria-pressed') === 'true');
     await other.close();
     const fallback = await browser.newContext();

@@ -32,8 +32,10 @@ const check = (label, value) => { assert.ok(value, label); checks.push(label); }
     await form.getByLabel('Saved', { exact: true }).check();
     await form.getByLabel('Interested', { exact: true }).check();
     await form.getByRole('button', { name: 'Apply', exact: true }).click(); await count(0);
-    await page.waitForFunction(() => document.querySelector('[data-live-connection]').textContent.includes('match'));
-    check('Honest zero-match view', (await page.locator('[data-live-connection]').textContent()).includes('match'));
+    // The empty-state heading names a filtered zero; the connection note offers clearing them.
+    // Its text updates while hidden too; wait until the zero is actually shown.
+    await page.waitForFunction(() => { const empty = document.querySelector('[data-live-empty-state]'); return !empty.hidden && empty.textContent.includes('match'); });
+    check('Honest zero-match view', (await page.locator('[data-live-empty-state]').textContent()).includes('match'));
     const second = await owner.newPage(); await second.goto(replica + '/happening-now');
     await write('put', '/api/v1/me/saved-events/ticketmaster:LiveFilter_0'); await count(1);
     await second.waitForFunction(() => document.querySelectorAll('[data-live-list] li').length === 1);
@@ -67,7 +69,8 @@ const check = (label, value) => { assert.ok(value, label); checks.push(label); }
     check('Browser storage contains no personal connection selections', !/followed_artists|followed_venues|membership|Entity match/.test(storage));
     const guest = await browser.newContext(); const gp = await guest.newPage(); await gp.goto(base + '/happening-now');
     await gp.locator('[data-live-filter-form] summary').click();
-    check('Guest gets sign-in explanation', await gp.getByText('Sign in to filter by your connections.', { exact: true }).isVisible());
+    // The disclosure animates open; wait for its note rather than sampling at once.
+    check('Guest gets sign-in explanation', await gp.getByText('Sign in to filter by your connections.', { exact: true }).waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false));
     check('Guest private route remains unauthorized', (await guest.request.get(base + '/api/v1/me/community/activity')).status() === 401);
     check('Public route rejects private fields', (await guest.request.get(base + '/api/v1/community/activity?filter=' + encodeURIComponent(JSON.stringify({ connections: { mode: 'any', sources: ['saved'] } })))).status() === 400);
     const native = await browser.newContext({ javaScriptEnabled: false });
