@@ -4,8 +4,8 @@ Recent feature histories, ordered by latest update, with at most 20 links and
 one entry per feature. Related changes stay in the same feature document. Browse
 [all feature histories](changes/) or open only the feature relevant to your task.
 
+- 2026-12-03 — [Live community activity](changes/live-community-activity.md)
 - 2026-12-02 — [Positive event communities](changes/event-communities.md)
-- 2026-12-02 — [Live community activity](changes/live-community-activity.md)
 - 2026-12-01 — [App-wide rework](changes/app-rework.md)
 - 2026-12-01 — [Private saved events](changes/saved-events.md)
 - 2026-11-30 — [Same-night heads-up](changes/same-night.md)

@@ -615,6 +615,41 @@ func TestFinalRevisionFailureDoesNotHoldStaleMembership(t *testing.T) {
 	}
 }
 
+// A sweep that cannot get a SQL job slot before its deadline (every slot busy
+// under load) is time-boxed, not failed: an account it never read keeps its
+// complete view instead of being invalidated and closed.
+func TestBusyJobSlotsKeepUnreadCompleteViews(t *testing.T) {
+	r := &membershipFixture{
+		candidateRepository: candidateRepository{data: candidateFixture(1)},
+		revisions:           map[string]uint64{"owner": 1},
+		matches:             map[string]map[string]uint8{"owner": {"ticketmaster:0": SourceBit("saved")}},
+	}
+	s := New(t.Context(), r, 2)
+	defer s.Close()
+	f := DefaultPreferences().Filters
+	f.Connections = Connections{Mode: "any", Sources: []string{"saved"}}
+	if view, err := s.OwnerSnapshot(t.Context(), "owner", f); err != nil || len(view.Items) != 1 {
+		t.Fatalf("initial membership: %+v, %v", view, err)
+	}
+	for range cap(s.jobs) {
+		s.jobs <- struct{}{}
+	}
+	defer func() {
+		for range cap(s.jobs) {
+			<-s.jobs
+		}
+	}()
+	s.projection <- struct{}{}
+	s.memberAt = time.Time{} // the next read runs a periodic revision sweep
+	<-s.projection
+	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer cancel()
+	view, err := s.OwnerSnapshot(ctx, "owner", f)
+	if err != nil || len(view.Items) != 1 || view.Items[0].EventID != "ticketmaster:0" {
+		t.Fatalf("a sweep without a free job slot must keep the complete view: %+v, %v", view, err)
+	}
+}
+
 type siblingMembershipFailure struct {
 	*membershipFixture
 	failFirst bool

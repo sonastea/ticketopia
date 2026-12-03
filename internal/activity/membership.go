@@ -240,10 +240,10 @@ func (s *Service) refreshMembership(ctx context.Context, owner string, f Filters
 	for start := 0; start < len(ids); start += 128 {
 		chunk := ids[start:min(start+128, len(ids))]
 		if !s.acquireJob(ctx) {
-			for _, id := range ids[start:] {
-				s.members[id].valid = false
-			}
-			return ErrUnavailable
+			// Time-boxed like the batch reads below, not a SQL failure: accounts
+			// this attempt never read keep their state (a complete view stays,
+			// a progressing rebuild keeps its hold) and resume next attempt.
+			break
 		}
 		started := time.Now()
 		revisions, err := repo.MembershipRevisions(ctx, chunk)

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### 2026-12-03 — Private views survive busy database slots
+
+- Under database load, a membership sweep that could not get a SQL job slot
+  before its deadline marked every account it hadn't read as incomplete and
+  closed their private live-activity streams, even while a rebuild was being
+  held. It is now time-boxed like the rest of the sweep: those accounts keep
+  their view and resume next time. SQL failures still close. See
+  [private connection filters](../live-community-activity.md).
+
 ### 2026-12-02 — Consistent recommendations on events
 
 - When a live total differs from the loaded recommendations, the event section

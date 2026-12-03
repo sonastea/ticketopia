@@ -158,7 +158,9 @@ the same account revision stay done, and only an account change restarts it.
 While a replica rebuilds an account that already had a complete view for a newer
 revision, and the rebuild is progressing without SQL errors, its open streams keep
 that last complete view for up to 10 seconds instead of closing — the same staleness
-as the revision poll. New snapshots and streams, cold accounts, SQL failures and
+as the revision poll. A sweep that finds both SQL job slots busy until its deadline
+is time-boxed the same way: accounts it did not read keep a complete view or
+their hold. New snapshots and streams, cold accounts, SQL failures and
 longer rebuilds are unavailable as before; local changes use `membership.changed`. The 64 MiB accounting
 includes membership bitmaps, candidate revision maps and an 8 MiB assembly reserve;
 at most 384 owner scopes are retained, with 30-second unused expiry. Over-budget,
