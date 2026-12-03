@@ -99,7 +99,9 @@ in the app.
 - [x] Filter live activity by private Saved/Interested/artist-follow/venue-follow
   connections, with incremental updates across replicas
   ([live activity Part 4](docs/design/live-activity-filters.md#part-4--private-connection-filters-with-incremental-matching)).
-- [ ] Later: Mark an event Going and choose participation visibility.
+- [ ] Mark an event Going and choose participation visibility
+  ([implemented](docs/event-interest.md#going-and-went) as stages of Interested;
+  check once a pilot participant uses them).
 - [x] Filter the private Interests collection by Interested, Going, or Went.
 - [x] Post a question, tip, or comment on an event.
 - [x] Reply to another person's contribution.
@@ -110,7 +112,9 @@ in the app.
 - [x] Review reports as a moderator and communicate clear outcomes.
 - [x] Find questions nobody has answered yet, mark Same question, and see
   people's reasons on event cards ([community list revamp](docs/design/community-list-revamp.md)).
-- [ ] Later: Record Went and share a post-event reflection.
+- [ ] Record Went and share a post-event reflection (Went and its
+  [after-show tip link](docs/event-interest.md#going-and-went) are implemented;
+  structured reflections are not).
 
 ### Responsive event and discussion experience
 
