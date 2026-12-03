@@ -52,7 +52,8 @@ fs.mkdirSync(out, { recursive: true });
     const panel = context.locator('[data-event-recommendations]');
     await panel.waitFor();
     await panel.locator('[data-recommendation-editor] > summary').click();
-    check('Recommendations opens the composer on request', await panel.locator('textarea').isVisible());
+    // The disclosure animates open; wait for its field rather than sampling at once.
+    check('Recommendations opens the composer on request', await panel.locator('textarea').waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false));
     check('Public attribution is disclosed before publishing', await panel.locator('.composer-audience').innerText() === 'Public, with your name and profile link.' && (await panel.locator('.rec-audience-more').textContent()).includes("Keeping your interest private doesn't hide a recommendation."));
     const draft = 'Worth seeing live. A useful perspective for a first visit.';
     await panel.locator('textarea').fill(draft);

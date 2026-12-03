@@ -117,6 +117,9 @@ fs.mkdirSync(out, { recursive: true });
             await openCollection(collection);
             if (laterPage) await page.getByRole('link', { name: api === 'saved-events' ? 'More saved events' : 'More interested events' }).click();
             const origin = page.url();
+            // Same collection page and cursor; a landing #fragment from the More link
+            // (it scrolls to the stage filter) is not part of the native redirect.
+            const samePage = (a, b) => a.split('#')[0] === b.split('#')[0];
             const rows = page.locator('.event-row');
             const names = await rows.locator('.event-link').allTextContents();
             const ids = await rows.evaluateAll(nodes => nodes.map(node => node.dataset.eventId));
@@ -126,7 +129,7 @@ fs.mkdirSync(out, { recursive: true });
             const before = await rows.nth(adjacent).evaluate(node => node.getBoundingClientRect().top);
             await page.keyboard.press('Enter');
             await page.waitForFunction(id => !document.querySelector('.event-row[data-event-id="' + id + '"]'), ids[index]);
-            check(mode + ' ' + collection + ' removes ' + index + ' later=' + laterPage, await rows.count() === (!javaScriptEnabled && !laterPage ? 3 : 2) && page.url() === origin);
+            check(mode + ' ' + collection + ' removes ' + index + ' later=' + laterPage, await rows.count() === (!javaScriptEnabled && !laterPage ? 3 : 2) && samePage(page.url(), origin));
             if (javaScriptEnabled) {
               await page.waitForFunction(({ id, control }) => document.querySelector('.event-row[data-event-id="' + id + '"]').querySelector(control) === document.activeElement, { id: ids[adjacent], control });
               // Surviving rows slide into the gap for 240ms; measure where they land.
