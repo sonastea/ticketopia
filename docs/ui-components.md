@@ -189,9 +189,8 @@ decorative tagline appears only when the header's inline-size container reaches
 Return-label spans shrink and wrap beside Share; Community bylines wrap the
 avatar, name and shrinkable attribution text as needed. Post arrival uses both
 `:target` and `[data-arrived]` for reduced-motion markers and forced-colors
-outlines, matching enhanced edits without a hash change. Placeholder
-shimmer moves a clipped `::after` highlight with `translate`, which browsers composite,
-rather than repainting a background position. Sidebar collapse switches its grid
+outlines, matching enhanced edits without a hash change. Pagination placeholders
+are static blocks in every motion mode. Sidebar collapse switches its grid
 tracks instantly; transitioning them would lay out the workspace on every frame.
 Instead `app.js`'s `shellTransition()` wraps the switch, and desktop preview
 open/close, in `document.startViewTransition()`, setting `data-shell-transition`
@@ -225,7 +224,7 @@ Collection removal runs its scroll compensation and focus handoff inside
 `update`, so neither becomes motion. Entrances are limited to reader-initiated
 changes (not history restores or post-write refreshes); posts use a transient
 `data-arrived` attribute, alongside `:target`, for the arrival tint. Scroll-driven,
-shimmer, disclosure, preview, view-transition and pop motion all sit under
+disclosure, preview, view-transition and pop motion all sit under
 `prefers-reduced-motion: no-preference` (scripts check the same query).
 
 Modern features follow the existing Tailwind v4 browser baseline (Chrome 111+,

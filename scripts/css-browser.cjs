@@ -31,12 +31,16 @@ const check = (name, result) => { assert.ok(result, name); report.checks.push(na
       }, enlarged);
       check('No horizontal overflow: ' + name, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       if (await page.locator('.bottom-nav').isVisible()) {
+        // On phone event views the navigation follows the content (position: static),
+        // so measure it where a reader reaches it: scrolled into view at the end.
+        await page.locator('.bottom-nav').evaluate(nav => { if (getComputedStyle(nav).position === 'static') scrollTo(0, document.documentElement.scrollHeight); });
         check('Navigation labels stay inside 44px targets: ' + name, await page.locator('.bottom-nav .nav-link').evaluateAll(nodes => nodes.every(node => {
           const control = node.getBoundingClientRect(), label = node.querySelector('.nav-label').getBoundingClientRect();
           // Single-word labels stay on one line rather than breaking mid-word.
           const words = document.createRange(); words.selectNodeContents(node.querySelector('.nav-label'));
           return words.getClientRects().length === 1 && control.width >= 44 && control.height >= 44 && control.top >= 0 && control.bottom <= innerHeight + 1 && label.left >= control.left - 1 && label.right <= control.right + 1 && label.top >= control.top && label.bottom <= control.bottom && node.scrollWidth <= node.clientWidth + 1;
         })));
+        await page.evaluate(() => scrollTo(0, 0));
         check('Compact navigation reserves its actual height: ' + name, await page.evaluate(() => {
           const nav = document.querySelector('.bottom-nav');
           if (getComputedStyle(nav).position !== 'sticky') return true; // The intermediate rail is fixed.
@@ -118,9 +122,10 @@ const check = (name, result) => { assert.ok(result, name); report.checks.push(na
     await page.goto(base + '/?more=true');
     check('Pagination skeleton stays hidden until a load starts', await page.locator('.pagination-skeleton').evaluate(node => getComputedStyle(node).display === 'none' && node.getAttribute('aria-hidden') === 'true'));
     await page.locator('#pagination').evaluate(node => node.classList.add('htmx-request'));
-    check('Pagination loads show shimmering placeholder rows', await page.locator('.pagination-skeleton').evaluate(node => {
+    // Placeholders are static pale-plum blocks in every motion mode (DESIGN.md).
+    check('Pagination loads show static placeholder rows', await page.locator('.pagination-skeleton').evaluate(node => {
       const block = node.querySelector('[data-slot="skeleton"]');
-      return getComputedStyle(node).display === 'grid' && node.querySelectorAll('.skeleton-row').length === 3 && block.getBoundingClientRect().height > 0 && getComputedStyle(block, '::after').animationName === 'skeleton-shimmer';
+      return getComputedStyle(node).display === 'grid' && node.querySelectorAll('.skeleton-row').length === 3 && block.getBoundingClientRect().height > 0 && getComputedStyle(block).animationName === 'none' && getComputedStyle(block, '::after').animationName === 'none';
     }));
     await page.emulateMedia({ reducedMotion: 'reduce' });
     check('Reduced motion keeps pagination placeholders still', await page.locator('.pagination-skeleton [data-slot="skeleton"]').first().evaluate(node => getComputedStyle(node).animationName === 'none' && getComputedStyle(node, '::after').animationName === 'none'));
@@ -177,8 +182,11 @@ const check = (name, result) => { assert.ok(result, name); report.checks.push(na
     const hoverFill = await page.locator('.search-bar button').evaluate(node => getComputedStyle(node).backgroundColor);
     await page.mouse.move(0, 0);
     check('Mouse hover changes primary fill', hoverFill !== await page.locator('.search-bar button').evaluate(node => getComputedStyle(node).backgroundColor));
-    const save = page.locator('.event-actions .save-button').first();
-    const interest = page.locator('.event-actions .interest-button').first();
+    // Beside the open desktop preview the selected row hides its own Tickets/Save
+    // (DESIGN.md), so compare the preview's controls, where all three appear.
+    const preview = page.locator('#event-context');
+    const save = preview.locator('.event-actions .save-button').first();
+    const interest = preview.locator('.event-actions .interest-button').first();
     // Colours transition between states, so a sample waits for them to land.
     const actionStyle = async node => {
       await Promise.allSettled(node.getAnimations().map(animation => animation.finished));
@@ -203,9 +211,10 @@ const check = (name, result) => { assert.ok(result, name); report.checks.push(na
     await save.evaluate(node => node.closest('form').setAttribute('aria-busy', 'true'));
     check('Pending action retains its plum state', JSON.stringify(await save.evaluate(actionStyle)) === JSON.stringify(selected));
     await save.evaluate(node => { node.disabled = false; node.closest('form').removeAttribute('aria-busy'); });
-    const actionBoxes = await page.locator('.event-actions').first().evaluate(node => [...node.children].map(child => child.getBoundingClientRect().top));
-    await page.locator('[data-save-feedback]').first().evaluate(node => { node.hidden = false; node.textContent = 'Saved. Return to this event whenever you need its details.'; });
-    check('Feedback does not move the controls', JSON.stringify(actionBoxes) === JSON.stringify(await page.locator('.event-actions').first().evaluate(node => [...node.children].map(child => child.getBoundingClientRect().top))));
+    const actionTops = () => save.evaluate(node => [...node.closest('.event-actions').children].map(child => child.getBoundingClientRect().top));
+    const actionBoxes = await actionTops();
+    await save.evaluate(node => { const feedback = node.closest('.event-action-group').querySelector('[data-save-feedback]'); feedback.hidden = false; feedback.textContent = 'Saved. Return to this event whenever you need its details.'; });
+    check('Feedback does not move the controls', JSON.stringify(actionBoxes) === JSON.stringify(await actionTops()));
     check('Reduced motion disables geometry transitions', await page.locator('.app-shell').evaluate(node => getComputedStyle(node).transitionDuration === '0s'));
     await page.locator('.sidebar-toggle').click();
     // Focus-visible follows the last input modality, not programmatic focus alone.
