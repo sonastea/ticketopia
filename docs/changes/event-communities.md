@@ -4,6 +4,14 @@
 
 ## Unreleased
 
+### 2026-12-02 — Your plans shortcut
+
+- The **Your plans** jump under Tickets and Save is now a flat outlined
+  shortcut with a calendar tile and a down arrow, not plain underlined text.
+  The heading it lands on shows a static focus ring, since short pages can't
+  scroll it to the top. It shows no plan state, so in-place changes can't make
+  it stale. See [DESIGN.md](../../DESIGN.md#buttons).
+
 ### 2026-12-02 — Filter your event interests by stage
 
 - The private [Interests collection](../event-interest.md#web-behavior) can

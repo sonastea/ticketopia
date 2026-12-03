@@ -533,8 +533,24 @@ minimum target height. Recommend is a secondary link that opens the native
 Community composer; Save, Interested, and Recommend explain account-disabled or
 unavailable states rather than simulate success. Underlined text links offer
 navigation and small utility actions; the labeled preview return link has a
-2.75rem target. Event-section current text uses weight 750 and inherited body
-leading; its links have their own styles rather than button utility classes.
+2.75rem target. The **Your plans** shortcut under Tickets and Save is the one
+in-page jump styled as a control: compact quiet-action type in plum on white, a
+control-line border and .625rem corners. A leading 1.875rem pale-plum tile holds
+a calendar icon, its corners concentric with the outer border, and a trailing
+down arrow (not a chevron, which would suggest a disclosure) marks the jump. At
+rest the tile is a 45% pale-plum mix and the arrow is muted. Hover mixes 30%
+pale plum into the surface, fills the tile with full pale plum and darkens the
+text and arrow to `brand-dark`, keeping the neutral border so the shortcut never
+reads as a peer of selected Save. Press mixes 70% and turns text, arrow and
+border `brand-active` immediately; hover and release ease over 120ms. Forced
+colours underline at 1px on hover and 2px on press. Nothing moves. A pointer or
+touch jump marks the focused **Your plans** heading with the standard static
+focus ring, fitted to the heading text with .75rem below it, since the heading
+can land mid-screen when the page runs out of scroll. It names no plan state, so
+in-place plan changes cannot leave it stale; **Back to event sections** stays an
+underlined text link. Event-section current text uses weight 750 and inherited
+body leading; its links have their own styles rather than button utility
+classes.
 
 Inside the shared event-actions row, enabled quiet controls use transparent surfaces
 and borders, .5rem label/icon gaps, and .625rem/.75rem block/inline

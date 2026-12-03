@@ -209,7 +209,15 @@ templ EventPrimaryActions(page EventPage, panel bool) {
 			</p>
 		}
 		if page.Interests.Enabled || page.Saves.Enabled {
-			<a class="text-link event-jump" href="#event-plans" data-event-jump>Your plans</a>
+			// A quiet outlined shortcut: the arrow says it moves down the page, and
+			// it stays static so client-side plan changes can never leave it stale.
+			<a class="plans-jump" href="#event-plans" data-event-jump>
+				<span class="plans-jump-tile">
+					@layouts.Icon("calendar-days")
+				</span>
+				<span class="plans-jump-label">Your plans</span>
+				@layouts.IconClass("arrow-down", "icon plans-jump-arrow")
+			</a>
 		}
 	</div>
 }

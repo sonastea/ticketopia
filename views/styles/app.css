@@ -2734,9 +2734,87 @@ html:has(.filter-sheet:modal) {
   padding-block: .375rem;
   font-size: .875rem;
 }
+/* "Your plans": a flat, compact shortcut beneath Tickets and Save. A quiet
+   tinted calendar tile reads as a destination; the trailing arrow (not a
+   chevron) signals a jump down the page rather than a disclosure. The surface,
+   not geometry, carries hover and press feedback. */
+.plans-jump {
+  --plans-jump-inset: .375rem;
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+  min-block-size: 2.75rem;
+  max-inline-size: 100%;
+  margin-block-start: var(--space-3);
+  padding-block: var(--plans-jump-inset);
+  padding-inline: var(--plans-jump-inset) var(--space-2);
+  border: 1px solid var(--control-line);
+  border-radius: .625rem;
+  background-color: var(--surface);
+  color: var(--brand);
+  font-size: .8125rem;
+  font-weight: 650;
+  line-height: 1.4;
+  text-decoration: none;
+  transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out), border-color 120ms var(--ease-out);
+}
+.plans-jump-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 1.875rem;
+  block-size: 1.875rem;
+  /* Tile-to-label spacing stays .5rem; label-to-arrow uses the tighter gap. */
+  margin-inline-end: .125rem;
+  /* Concentric with the outer corner: outer radius minus inset and border. */
+  border-radius: calc(.625rem - var(--plans-jump-inset) - 1px);
+  background-color: color-mix(in oklch, var(--brand-soft) 45%, var(--surface));
+  transition: background-color 120ms var(--ease-out);
+}
+.plans-jump .icon { flex: none; inline-size: 1.125em; block-size: 1.125em; }
+.plans-jump .plans-jump-arrow {
+  inline-size: 1em;
+  block-size: 1em;
+  color: var(--muted-warm);
+  transition: color 120ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  /* The wash carries hover; the border stays neutral so the shortcut never
+     reads as a peer of the selected Save control. */
+  .plans-jump:hover {
+    background-color: color-mix(in oklch, var(--brand-soft) 30%, var(--surface));
+    color: var(--brand-dark);
+  }
+  .plans-jump:hover .plans-jump-tile { background-color: var(--brand-soft); }
+  .plans-jump:hover .plans-jump-arrow { color: currentColor; }
+}
+/* Press is immediate; hover and release ease over 120ms. */
+.plans-jump:active {
+  background-color: color-mix(in oklch, var(--brand-soft) 70%, var(--surface));
+  border-color: var(--brand-active);
+  color: var(--brand-active);
+  transition-duration: 0ms;
+}
+.plans-jump:active :is(.plans-jump-tile, .plans-jump-arrow) { transition-duration: 0ms; }
+.plans-jump:active .plans-jump-tile { background-color: var(--brand-soft); }
+.plans-jump:active .plans-jump-arrow { color: currentColor; }
+@media (forced-colors: active) {
+  .plans-jump { border-color: LinkText; color: LinkText; }
+  .plans-jump .plans-jump-arrow { color: inherit; }
+}
+@media (forced-colors: active) and (hover: hover) and (pointer: fine) {
+  .plans-jump:hover { text-decoration: underline solid 1px; }
+}
+@media (forced-colors: active) {
+  .plans-jump:active { text-decoration: underline solid 2px; }
+}
 :is(#event-sections, #event-plans) { scroll-margin-block-start: .75rem; }
+/* A pointer or touch jump to Your plans can land mid-screen when the page runs
+   out of scroll, so mark the arrival with the standard static focus ring. */
+#event-plans:focus:not(:focus-visible) { outline: 3px solid var(--brand); outline-offset: 4px; }
 .event-participation { border-block-start: 1px solid var(--line); padding-block: 1rem .25rem; }
-.event-participation > h2 { font-size: 1.125rem; margin-block-end: .5rem; }
+/* Fit the heading to its text so the arrival ring frames the label, not a row. */
+.event-participation > h2 { inline-size: fit-content; max-inline-size: 100%; font-size: 1.125rem; margin-block-end: .75rem; }
 .event-participation .participation-note { max-inline-size: 75ch; margin-block-end: 0; }
 .event-primary-actions [data-same-night] {
   margin-block: .75rem .25rem;
