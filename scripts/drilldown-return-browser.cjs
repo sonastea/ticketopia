@@ -52,7 +52,11 @@ fs.mkdirSync(out, {recursive: true});
       }
       for (const origin of origins) {
         await page.goto(base + event + route + '?return_to=' + encodeURIComponent(origin));
-        check(name + ' exact collection origin ' + origin, await page.locator('[data-return-results]').getAttribute('href') === origin);
+        // Interests returns add their landing anchor (the stage filter); the page
+        // and cursor must still be exactly the origin.
+        const [returnPath, returnAnchor = ''] = (await page.locator('[data-return-results]').getAttribute('href')).split('#');
+        check(name + ' exact collection origin ' + origin, returnPath === origin &&
+          (!returnAnchor || (origin.startsWith('/me/interests') && returnAnchor.startsWith('interest-stage-'))));
         const nav = page.getByRole('navigation', {name: 'Event destinations', exact: true});
         for (const [text, target] of [[label, section], ['Event Overview', 'overview']]) {
           const href = new URL(await nav.getByRole('link', {name: text, exact: true}).getAttribute('href'), base);

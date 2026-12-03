@@ -115,10 +115,13 @@ if has "$suites" mariadb; then
     note "FAIL  mariadb journeys: nothing listens on $MARIADB_TEST_ADDR (docs/testing.md)"
     failed=1
   else
-    # Two journeys take an engine; the rest are Chromium-only by design.
+    # Four journeys take an engine (two through Go subtests); the rest are
+    # Chromium-only by design.
     for engine in $engines; do
       run "conversation-ergonomics-$engine" journey "$engine" '^TestMariaDBDiscussionBrowserReview$' DISCUSSION_BROWSER_SCRIPT conversation-ergonomics-browser.cjs "CONVERSATION_BROWSER_ENGINE=$engine"
+      run "drilldown-return-$engine" journey "$engine" '^TestMariaDBDiscussionBrowserReview$' DISCUSSION_BROWSER_SCRIPT drilldown-return-browser.cjs "DRILLDOWN_BROWSER_ENGINE=$engine"
       run "action-feedback-$engine" journey "$engine" "^TestMariaDBActionFeedbackBrowserReview\$/^$engine\$" ACTION_FEEDBACK_BROWSER_SCRIPT action-feedback-browser.cjs
+      run "sign-in-continuity-$engine" journey "$engine" "^TestMariaDBSignInContinuityBrowserReview\$/^$engine\$" SIGN_IN_BROWSER_SCRIPT sign-in-continuity-browser.cjs
     done
     if has "$engines" chromium; then
       c=chromium
@@ -127,11 +130,9 @@ if has "$suites" mariadb; then
       run saved-updates journey $c '^TestMariaDBSavedUpdates$' SAVED_UPDATES_BROWSER_SCRIPT saved-updates-browser.cjs
       run interests journey $c '^TestMariaDBInterestBrowserReview$' INTEREST_BROWSER_SCRIPT interests-browser.cjs
       run same-night journey $c '^TestMariaDBSameNightBrowserReview$' SAME_NIGHT_BROWSER_SCRIPT same-night-browser.cjs
-      run sign-in-continuity journey $c '^TestMariaDBSignInContinuityBrowserReview$' SIGN_IN_BROWSER_SCRIPT sign-in-continuity-browser.cjs
       run recommendations journey $c '^TestMariaDBRecommendationBrowserReview$' RECOMMENDATION_BROWSER_SCRIPT recommendations-browser.cjs
       run discussions journey $c '^TestMariaDBDiscussionBrowserReview$' DISCUSSION_BROWSER_SCRIPT discussions-browser.cjs DISCUSSION_SKIP_CAPTURES=true
       run discussion-follows journey $c '^TestMariaDBDiscussionBrowserReview$' DISCUSSION_BROWSER_SCRIPT discussion-follows-browser.cjs
-      run drilldown-return journey $c '^TestMariaDBDiscussionBrowserReview$' DISCUSSION_BROWSER_SCRIPT drilldown-return-browser.cjs
       run responsive journey $c '^TestMariaDBDiscussionBrowserReview$' DISCUSSION_BROWSER_SCRIPT responsive-browser.cjs
       run moderation journey $c '^TestMariaDBModerationBrowserReview$' MODERATION_BROWSER_SCRIPT moderation-browser.cjs
       run follows journey $c '^TestMariaDBFollowsBrowserReview$' FOLLOWS_BROWSER_SCRIPT follows-browser.cjs
