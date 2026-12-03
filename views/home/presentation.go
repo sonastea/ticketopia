@@ -418,6 +418,7 @@ type InterestView struct {
 	Enabled, SignedIn              bool
 	CSRF, Error, DefaultVisibility string
 	States                         map[string]interests.State
+	ShowCollectionStages           bool
 }
 
 func (v InterestView) visibility(id string) string {
@@ -495,16 +496,49 @@ func hasCollectionCursor(raw string) bool {
 }
 
 type InterestCollectionPage struct {
-	List             interests.List
-	Saves            SaveView
-	Interests        InterestView
-	ReturnURL, Error string
+	List                    interests.List
+	Saves                   SaveView
+	Interests               InterestView
+	ReturnURL, Stage, Error string
+	InvalidQuery            bool
+}
+
+func interestStageURL(stage string) string {
+	if stage == "" {
+		return "/me/interests"
+	}
+	return "/me/interests?stage=" + url.QueryEscape(stage)
+}
+
+func interestStageFilterURL(stage string) string {
+	return interestStageURL(stage) + "#" + interestStageAnchor(stage)
+}
+
+func interestCollectionLandingURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Path != "/me/interests" {
+		return raw
+	}
+	stage := u.Query().Get("stage")
+	if stage == "" || interests.Stage(stage) == nil {
+		u.Fragment = interestStageAnchor(stage)
+	}
+	return u.String()
+}
+
+func interestStageAnchor(stage string) string {
+	if stage == "" {
+		stage = "all"
+	}
+	return "interest-stage-" + stage
 }
 
 func (p InterestCollectionPage) events() []models.Event {
 	items := make([]models.Event, 0, len(p.List.Items))
 	for _, item := range p.List.Items {
-		items = append(items, item.Event)
+		event := item.Event
+		event.Meta = &item.Meta
+		items = append(items, event)
 	}
 	return items
 }

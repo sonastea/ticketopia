@@ -79,6 +79,49 @@
 .account-nav { display: flex; flex-wrap: wrap; gap: 0 clamp(.75rem, .25rem + 2vw, 1.5rem); }
 .account-nav a { flex: 0 1 auto; display: inline-flex; align-items: center; min-block-size: 2.75rem; padding-block: .6rem; border-block-end: 2px solid transparent; color: var(--muted-warm); font-weight: 650; }
 .account-nav a[aria-current="page"] { color: var(--brand); border-block-end-color: var(--brand); font-weight: 750; }
+.interest-stage-filter {
+  display: flex;
+  flex-wrap: wrap;
+  justify-self: start;
+  gap: min(var(--space-1), 1.25vi);
+  inline-size: min(100%, 22rem);
+  padding: min(var(--space-1), 1.25vi);
+  border-radius: var(--radius);
+  background: var(--nav-surface);
+}
+.interest-stage-filter a {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 44px;
+  min-block-size: 2.75rem;
+  max-inline-size: 100%;
+  padding-inline: clamp(.125rem, 1vi, .25rem);
+  scroll-margin-block-start: 1.125rem;
+  border: 1px solid transparent;
+  border-radius: .5rem;
+  color: var(--muted-warm);
+  font-weight: 650;
+  text-align: center;
+  text-decoration: none;
+}
+.interest-stage-filter a[aria-current="page"] {
+  border-color: var(--control-line);
+  background: var(--surface);
+  color: var(--brand);
+  font-weight: 750;
+}
+.interest-stage-filter a:focus-visible { outline-offset: -3px; }
+@media (hover: hover) and (pointer: fine) {
+  .interest-stage-filter a:not([aria-current="page"]):hover { background: var(--nav-hover); color: var(--ink); }
+}
+.interest-stage-filter a:active { background: var(--brand-soft); color: var(--brand-active); }
+@media (forced-colors: active) {
+  .interest-stage-filter a[aria-current="page"] { border-color: Highlight; color: Highlight; }
+}
+.interest-filter-empty { display: grid; justify-items: start; gap: var(--space-1); }
+.interest-collection-preferences { border-block-start: 1px solid var(--line); padding-block-start: var(--space-4); }
 .account-section-jumps {
   display: flex;
   flex-wrap: wrap;
@@ -121,6 +164,7 @@
 .account-panel { max-inline-size: 44rem; }
 .account-bio { white-space: pre-wrap; max-inline-size: 70ch; }
 .account-section { display: grid; gap: 1rem; margin-block-start: 3rem; padding-block-start: 2rem; border-block-start: 1px solid var(--line); }
+.account-section.interest-collection { row-gap: var(--space-3); }
 .account-section > .text-link, .account-section > form { justify-self: start; }
 /* The first section directly under the navigation needs no rule of its own. */
 .account-page > :is(.account-navigation, .account-notice, .feedback) + .account-section { margin-block-start: 0; padding-block-start: 0; border-block-start: 0; }
@@ -1589,6 +1633,14 @@ html:has(.filter-sheet:modal) {
   .event-row .event-art .date-marker { inset-block-end: .3rem; inset-inline-start: .3rem; max-inline-size: calc(100% - .6rem); padding-inline: .45rem; }
   .event-row .event-copy h3 { margin-block-start: 0; font-size: 1rem; }
   .event-row-extension { margin-block-start: .75rem; }
+}
+
+/* A narrow Interests list is primarily a collection of plans. Keep the event
+   name in view when enlarged text would otherwise put a full banner first. */
+@container results (width < 17.5rem) {
+  .interest-collection .event-row { padding-block: var(--space-2) var(--space-3); padding-inline: 0; }
+  .interest-collection .event-copy { grid-row: 1; }
+  .interest-collection .event-art { max-inline-size: 8rem; margin-block: var(--space-3) 0; }
 }
 
 @container results (min-width: 48rem) {
@@ -3993,7 +4045,7 @@ html:has(.filter-sheet:modal) {
   }
 }
 
-/* Event section links stay clear of the app navigation on phones. */
+/* Keep focused event and Interests controls clear of phone navigation. */
 @media (max-width: 61.999rem) {
   html:has(.event-main, .has-selection) { scroll-padding-block-end: 1rem; }
   :root:has(.event-main, .has-selection) .bottom-nav { position: static; }
@@ -4004,6 +4056,9 @@ html:has(.filter-sheet:modal) {
     position: static;
     translate: none;
   }
+  html[data-tall-bottom-nav]:has([data-interest-stage-filter]) { scroll-padding-block: 1rem; }
+  :root[data-tall-bottom-nav]:has([data-interest-stage-filter]) :is(.compact-header, .bottom-nav) { position: static; }
+  :root[data-tall-bottom-nav] .interest-stage-filter a { scroll-margin-block-start: 5rem; }
 }
 @media (max-width: 61.999rem) and (height < 40rem) {
   html:has(.event-main, .has-selection) { scroll-padding-block: 1rem; }

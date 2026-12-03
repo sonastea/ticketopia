@@ -13,7 +13,7 @@ templ Event(page EventPage) {
 	@layouts.App("discover", eventPageTitle(page)) {
 		<main id="main" class="event-page">
 			<div class="event-toolbar">
-				@button.Button(button.Props{Href: page.ReturnURL, Variant: button.VariantLink, Class: "text-link back-link", Attributes: templ.Attributes{"data-return-results": true}}) {
+				@button.Button(button.Props{Href: interestCollectionLandingURL(page.ReturnURL), Variant: button.VariantLink, Class: "text-link back-link", Attributes: templ.Attributes{"data-return-results": true}}) {
 					@layouts.Icon("back")
 					<span>
 						if isSavedURL(page.ReturnURL) {

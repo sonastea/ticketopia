@@ -291,9 +291,12 @@ func safeInterestReturn(raw string) string {
 			return "/me/interests"
 		}
 		for k, entries := range values {
-			if (k != "limit" && k != "cursor" && k != "saved") || len(entries) != 1 {
+			if (k != "limit" && k != "cursor" && k != "saved" && k != "stage") || len(entries) != 1 {
 				return "/me/interests"
 			}
+		}
+		if values.Has("stage") && interests.Stage(values.Get("stage")) != nil {
+			return "/me/interests"
 		}
 		return u.String()
 	}

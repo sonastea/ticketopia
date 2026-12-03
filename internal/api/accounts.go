@@ -897,14 +897,25 @@ func (a *api) renderAccount(c echo.Context, status int, p accounts.Principal, se
 			}
 		}
 	case "interests":
-		values := c.QueryParams()
+		values, queryErr := url.ParseQuery(c.Request().URL.RawQuery)
 		values.Del("saved")
 		page.EventInterests.ReturnURL = c.Request().URL.RequestURI()
 		var err error = interests.ErrUnavailable
-		if a.interests != nil {
-			page.EventInterests.List, err = a.interests.List(ctx, p.Account.ID, false, values)
+		stage := values.Get("stage")
+		if queryErr != nil {
+			err = &accounts.ValidationError{Field: "query", Message: "use valid interest collection filters"}
+		} else if values.Has("stage") && (len(values["stage"]) != 1 || interests.Stage(stage) != nil) {
+			err = &accounts.ValidationError{Field: "stage", Message: "choose Interested, Going, or Went"}
+		} else {
+			values.Del("stage")
+			page.EventInterests.Stage = stage
+			if a.interests != nil {
+				page.EventInterests.List, err = a.interests.OwnByStage(ctx, p.Account.ID, stage, values)
+			}
 		}
 		if err != nil {
+			var validation *accounts.ValidationError
+			page.EventInterests.InvalidQuery = errors.As(err, &validation)
 			if status < 400 {
 				status, _, page.EventInterests.Error, _ = accountError(err)
 			} else {
@@ -917,6 +928,7 @@ func (a *api) renderAccount(c echo.Context, status int, p accounts.Principal, se
 		}
 		page.EventInterests.Saves = a.saveView(c, ids)
 		page.EventInterests.Interests = a.interestView(c, ids)
+		page.EventInterests.Interests.ShowCollectionStages = page.EventInterests.Stage == ""
 	}
 	if token != "" {
 		a.newTokenCookie(c, "") // Shown now; a refresh must not show it again.

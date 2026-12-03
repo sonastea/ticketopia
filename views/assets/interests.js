@@ -60,6 +60,13 @@
         button.setAttribute('aria-pressed', String(state.interested));
         // A Going or Went choice names its stage, as the server renders it.
         const stage = state.interested ? ({ going: 'Going', went: 'Went' })[state.stage] : undefined;
+        if (form.dataset.interestCollection === 'true') {
+          const badge = form.closest('.event-row')?.querySelector('[data-interest-row-stage]');
+          if (badge) {
+            badge.textContent = stage || '';
+            badge.hidden = !stage;
+          }
+        }
         const text = form.dataset.interestCollection === 'true' && state.interested ? `Remove interest · ${label(visibility)}` : `${stage || 'Interested'} · ${label(visibility)}`;
         button.setAttribute('aria-label', `${text} — ${state.interested ? 'Remove' : 'Mark'} interest for ${form.dataset.eventName}`);
         button.querySelector('span').textContent = text;
@@ -260,7 +267,8 @@
   document.addEventListener('ticketopia:viewer-changed', () => { ++stateTurn; });
   window.addEventListener('pageshow', event => {
     if (!event.persisted) return;
-    if (!forms().length && document.querySelector('[data-interest-count], [data-public-participants], .account-public')) location.reload();
+    if (document.querySelector('[data-interest-stage-filter]:not([data-interest-stage-filter=""])') ||
+        (!forms().length && document.querySelector('[data-interest-count], [data-public-participants], .account-public'))) location.reload();
     else { refresh(); document.querySelectorAll('[data-public-participants]').forEach(node => refreshParticipants(node.dataset.publicParticipants)); }
   });
 })();

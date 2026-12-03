@@ -38,14 +38,23 @@ func TestEmptyCollectionsDistinguishLaterPages(t *testing.T) {
 		if strings.Contains(interestMarkup, "Earlier choices may still be in your collection") != later {
 			t.Fatalf("empty Interests page lost recovery guidance: %s", interestOrigin)
 		}
-		for _, body := range []string{savedMarkup, interestMarkup} {
+		recoveryPages := map[string]string{
+			"/saved":                           savedMarkup,
+			"/me/interests#interest-stage-all": interestMarkup,
+		}
+		if later {
+			recoveryPages["/me/interests?stage=going#interest-stage-going"] = renderNeighbor(t, InterestCollection(InterestCollectionPage{
+				ReturnURL: interestOrigin + "&stage=going", Stage: "going",
+			}))
+		}
+		for wantURL, body := range recoveryPages {
 			doc := neighborDocument(t, body)
 			found := false
 			for _, link := range neighborElements(doc, "a") {
 				if _, ok := neighborAttributes(link)["data-collection-recovery"]; ok {
 					found = true
-					if neighborAttributes(link)["href"] != "/saved" && neighborAttributes(link)["href"] != "/me/interests" {
-						t.Fatal("empty-page recovery must return to its own newest collection")
+					if got := neighborAttributes(link)["href"]; got != wantURL {
+						t.Fatalf("empty-page recovery: got %q, want %q", got, wantURL)
 					}
 				}
 			}

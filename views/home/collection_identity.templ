@@ -11,7 +11,7 @@ templ CollectionEventFreshness(meta models.Freshness) {
 }
 
 templ CollectionReturn(origin string) {
-	<a href={ templ.URL(origin) } class="text-link back-link" data-return-results>
+	<a href={ templ.URL(interestCollectionLandingURL(origin)) } class="text-link back-link" data-return-results>
 		if isCommunityURL(origin) {
 			Back to Community
 		} else if isProfileURL(origin) {

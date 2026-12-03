@@ -96,6 +96,14 @@ announces updates and failures to assistive technology.
 The own collection is newest-first, paginated, and separate from private category
 preferences on the same page. Detail links retain the collection cursor for return;
 removal names the event and preserves surviving rows, reading position and focus.
+In **Interests**, filter by **All**, **Interested**, **Going**, or **Went**. These
+private collection filters apply to the whole list. Going includes unreconciled
+plans until you record Went or remove them. Pagination and event returns retain
+the filter; **All** labels Going and Went rows. Switching filters, paging, and
+returning from an event without JavaScript land at the selected filter. Each
+result labels stored availability as last-known; the privacy and ordering notes
+are under **Privacy and list details**. Filtering never changes the stage or
+visibility of any event.
 An emptied later page offers focused recovery to newest interest, not a claim that
 the whole collection is empty. See the shared
 [action-feedback/removal contract and Chromium/WebKit fixture](saved-events.md#action-feedback-and-collection-removal).

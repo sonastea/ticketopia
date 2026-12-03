@@ -67,6 +67,7 @@ type Cursor struct {
 type Query struct {
 	Limit  int
 	Cursor *Cursor
+	Stage  string
 }
 type Repository interface {
 	Get(context.Context, string, string) (Item, error)
@@ -320,6 +321,20 @@ func nextCursor(scope string, before time.Time, id string) *string {
 	return &next
 }
 func (s *Service) List(ctx context.Context, owner string, public bool, values url.Values) (List, error) {
+	return s.list(ctx, owner, public, "", values)
+}
+
+// OwnByStage is the private web collection's filtered view.
+func (s *Service) OwnByStage(ctx context.Context, owner, stage string, values url.Values) (List, error) {
+	if stage != "" {
+		if err := Stage(stage); err != nil {
+			return List{}, err
+		}
+	}
+	return s.list(ctx, owner, false, stage, values)
+}
+
+func (s *Service) list(ctx context.Context, owner string, public bool, stage string, values url.Values) (List, error) {
 	if err := ownerID(owner); err != nil {
 		return List{}, err
 	}
@@ -327,10 +342,14 @@ func (s *Service) List(ctx context.Context, owner string, public bool, values ur
 	if public {
 		scope = "public:" + owner
 	}
+	if stage != "" {
+		scope += ":" + stage
+	}
 	q, err := parseQuery(values, scope, false)
 	if err != nil {
 		return List{}, err
 	}
+	q.Stage = stage
 	items, err := s.repo.List(ctx, owner, public, q)
 	if err != nil {
 		return List{}, err

@@ -12,7 +12,7 @@ fs.mkdirSync(out, { recursive: true });
 (async () => {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_EXECUTABLE });
   try {
-    const owner = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+    const owner = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
     await owner.addCookies([{ name: 'ticketopia_session', value: process.env.SAVED_FIXTURE_TOKEN, url: base }]);
     const page = await owner.newPage();
     page.on('pageerror', error => report.consoleErrors.push(error.message));
@@ -43,8 +43,8 @@ fs.mkdirSync(out, { recursive: true });
       }
     };
     await page.goto(base + '/me/interests');
-    check('Own empty interest and private category preferences remain distinct', await page.getByRole('heading', { name: "Events you're interested in" }).count() === 1 && await page.getByRole('button', { name: 'Save categories' }).count() === 0 );
-    await page.locator('main').getByRole('link', { name: 'Preferences', exact: true }).last().click();
+    check('Own empty interest and private category preferences remain distinct', await page.getByRole('heading', { name: 'Events', exact: true }).count() === 1 && await page.getByRole('button', { name: 'Save categories' }).count() === 0 );
+    await page.getByRole('link', { name: 'Choose event categories', exact: true }).click();
     check('Category preferences open in Preferences', new URL(page.url()).pathname === '/me/preferences' && await page.getByRole('button', { name: 'Save categories' }).count() === 1);
     await page.goto(base + process.env.SAVED_SEARCH_PATH);
     await page.locator('.event-link').first().click();

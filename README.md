@@ -100,6 +100,7 @@ in the app.
   connections, with incremental updates across replicas
   ([live activity Part 4](docs/design/live-activity-filters.md#part-4--private-connection-filters-with-incremental-matching)).
 - [ ] Later: Mark an event Going and choose participation visibility.
+- [x] Filter the private Interests collection by Interested, Going, or Went.
 - [x] Post a question, tip, or comment on an event.
 - [x] Reply to another person's contribution.
 - [x] Edit or remove your own comments and replies.

@@ -72,35 +72,78 @@ templ InterestFeedback() {
 	</div>
 }
 
+templ InterestStageLink(stage, label string, current bool) {
+	<a id={ interestStageAnchor(stage) } href={ templ.URL(interestStageFilterURL(stage)) } aria-current={ layouts.CurrentPage(current) }>{ label }</a>
+}
+
 templ InterestCollection(page InterestCollectionPage) {
-	<section class="account-section" aria-labelledby="event-interests-heading">
-		<h2 id="event-interests-heading">Events you're interested in</h2>
-		<p>Interest is separate from Saved and category preferences. Only choices marked Public name you on event pages and your profile.</p>
-		<a href="/me/preferences#categories" class="text-link interests-preferences-link">Choose event categories</a>
+	<section class="account-section interest-collection" aria-labelledby="event-interests-heading">
+		<h2 id="event-interests-heading">Events</h2>
+		<nav class="interest-stage-filter" aria-label="Filter event interest" data-interest-stage-filter={ page.Stage }>
+			@InterestStageLink("", "All", !page.InvalidQuery && page.Stage == "")
+			@InterestStageLink(interests.StageInterested, "Interested", page.Stage == interests.StageInterested)
+			@InterestStageLink(interests.StageGoing, "Going", page.Stage == interests.StageGoing)
+			@InterestStageLink(interests.StageWent, "Went", page.Stage == interests.StageWent)
+		</nav>
 		<p class="field-note" role="status" data-interest-notice></p>
 		if page.Error != "" {
 			<p class="field-note" role="status">{ page.Error }</p>
-			<a href={ templ.URL(page.ReturnURL) } class="text-link">Try again</a>
-		} else if len(page.List.Items) == 0 {
-			<p class="field-note">No event interest on this page.</p>
-			if hasCollectionCursor(page.ReturnURL) {
-				<p class="field-note">Earlier choices may still be in your collection. Return to the newest interest to check.</p>
+			if page.InvalidQuery {
+				<a href={ templ.URL(interestStageFilterURL("")) } class="text-link">Show all interests</a>
 			} else {
-				<p class="field-note">Mark an event Interested while discovering, then return here to manage it.</p>
+				<a href={ templ.URL(page.ReturnURL) } class="text-link">Try again</a>
 			}
-			<a href="/" class="text-link" data-interest-empty>Discover events</a>
+		} else if len(page.List.Items) == 0 {
+			if hasCollectionCursor(page.ReturnURL) {
+				if page.Stage == "" {
+					<p class="field-note">No event interest on this page.</p>
+				} else {
+					<p class="field-note">No events match this filter on this page.</p>
+				}
+				<p class="field-note">Earlier choices may still be in your collection.</p>
+			} else if page.Stage != "" {
+				<div class="interest-filter-empty">
+					switch page.Stage {
+						case interests.StageInterested:
+							<p><strong>No events marked Interested.</strong></p>
+						case interests.StageGoing:
+							<p><strong>No events marked Going.</strong></p>
+							<p class="field-note">Mark Going from an event page.</p>
+						case interests.StageWent:
+							<p><strong>No events marked Went.</strong></p>
+							<p class="field-note">Mark Went on an event page once its local date arrives.</p>
+					}
+					<a href={ templ.URL(interestStageFilterURL("")) } class="text-link" data-interest-empty>See all interests</a>
+				</div>
+			} else {
+				<p class="field-note">No event interest on this page.</p>
+				<p class="field-note">Mark an event Interested while discovering, then return here to manage it.</p>
+				<a href="/" class="text-link" data-interest-empty>Discover events</a>
+			}
 		} else {
-			@layouts.ResultsMeta("Event details are last-known; check current ticket availability.", "Newest interest first")
 			<ul id="event-list" class="event-list" aria-labelledby="event-interests-heading">
 				@EventRows(page.events(), page.ReturnURL, "", page.Saves, page.ReturnURL, page.Interests)
 			</ul>
 		}
 		if page.List.NextCursor != nil {
-			<a href={ templ.URL(CollectionNextURL(page.ReturnURL, page.List.NextCursor)) } class="text-link">More interested events</a>
+			<a href={ templ.URL(interestCollectionLandingURL(CollectionNextURL(page.ReturnURL, page.List.NextCursor))) } class="text-link">
+				{ ternary(page.Stage == "", "More interested events", "More events") }
+			</a>
 		}
-		if page.ReturnURL != "/me/interests" {
-			<a href="/me/interests" class="text-link" data-collection-recovery?={ hasCollectionCursor(page.ReturnURL) }>Back to newest interest</a>
+		if hasCollectionCursor(page.ReturnURL) {
+			<a href={ templ.URL(interestStageFilterURL(page.Stage)) } class="text-link" data-collection-recovery>Back to newest interest</a>
 		}
+		<div class="interest-collection-preferences">
+			<details class="account-more">
+				<summary>Privacy and list details</summary>
+				<p class="field-note">Only choices marked Public name you on event pages and your profile.</p>
+				if len(page.List.Items) > 0 {
+					<p class="field-note">Newest interest first. Check ticket availability with the provider.</p>
+				}
+				<p class="field-note">Event interest is separate from Saved and category preferences.</p>
+			</details>
+			<a href="/me/preferences#categories" class="text-link interests-preferences-link">Choose event categories</a>
+		</div>
 	</section>
 }
 

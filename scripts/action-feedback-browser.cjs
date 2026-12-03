@@ -157,7 +157,7 @@ fs.mkdirSync(out, { recursive: true });
           }
           check(mode + ' empty page guidance', laterPage ? await page.getByText(api === 'saved-events' ? 'No saved events on this page.' : 'No event interest on this page.', { exact: true }).isVisible() : await page.getByRole('link', { name: 'Discover events', exact: true }).isVisible());
           if (javaScriptEnabled) {
-            const emptyTarget = laterPage ? 'a[href="' + collection + '"]' : (api === 'saved-events' ? '.destination-state a[href="/"]' : '[data-interest-empty]');
+            const emptyTarget = laterPage ? '[data-collection-recovery]' : (api === 'saved-events' ? '.destination-state a[href="/"]' : '[data-interest-empty]');
             await page.waitForFunction(selector => [...document.querySelectorAll(selector)].some(node => node === document.activeElement), emptyTarget);
             check(mode + ' empty page focuses recovery', true);
           }

@@ -83,7 +83,13 @@ templ EventRow(event models.Event, returnURL string, selectedID string, saves Sa
 			</p>
 			{{ from := cardPrice(event.PriceRanges, mode.Budget) }}
 			<h3 style={ transitionStyle("title", event.ID) }><a href={ overviewURL } class="event-link" data-event-link data-id={ event.ID } aria-current={ selected } if mode.Budget { aria-description={ from } }>{ event.Name }</a></h3>
-			<p class="event-venue">{ venueLabel(event) }</p>
+			<p class="event-venue">
+				{ venueLabel(event) }
+				if interests.ShowCollectionStages {
+					{{ stage := stageLabel(interests.States[event.ID].Stage) }}
+					<span class="stage-label" data-interest-row-stage hidden?={ stage == "" }>{ stage }</span>
+				}
+			</p>
 			if run := runLabel(event.Run); run != "" {
 				<p class="event-run">{ run }</p>
 			}

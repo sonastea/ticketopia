@@ -4,6 +4,12 @@
 
 ## Unreleased
 
+### 2026-12-02 — Filter your event interests by stage
+
+- The private [Interests collection](../event-interest.md#web-behavior) can
+  show All, Interested, Going, or Went. The filter applies before pagination and
+  stays in place when returning from an event. No database migration.
+
 ### 2026-12-01 — Quieter event sections
 
 - Section links and recovery follow the event facts, and compact artwork
@@ -75,25 +81,3 @@
   once, with MariaDB saturating first. Replies are offered within one interval
   and shown in about 60 ms. See [live replies](../event-discussions.md#live-replies)
   and the [benchmark](../design/community-list-revamp.md#phase-3--threads-that-update-while-you-read).
-
-### 2026-11-22 — Open questions, Same question, reasons on cards and First post
-
-- **Can you help?** (`/community/questions`, a new **Open questions** tab) lists
-  questions and tips on upcoming events that nobody has answered yet, newest
-  started first, with Community's filters. Signed in, **Your events** keeps
-  saved, Interested and followed events privately. **Answer** opens the reply
-  composer. `/community` shows how many are waiting for its filters.
-- **Same question** marks someone else's question as yours too ("*N* people want
-  to know") on cards and the conversation's opening post. It never reorders a
-  list, and it is withheld or deleted with the post. API and agent tools:
-  `GET /api/v1/community/questions`, `PUT`/`DELETE …/reactions/same-question`,
-  `open_questions`, `mark_same_question` and `unmark_same_question`.
-- Discover and Radar cards quote their newest public recommendation reason (two
-  lines; three on Up next), reversing the lead-only rule. A person's first
-  question or tip carries a quiet **First post** label while they have fewer
-  than three visible contributions. Empty question composers offer starters
-  that fill the field and never publish.
-- Verified with MariaDB integration, HTTP, agent-tool and Chromium checks
-  (desktop/phone, JavaScript off, forced colours, 200% text at 320px, axe). See
-  [open questions](../event-discussions.md#open-questions-same-question-and-first-post)
-  and the [revamp plan](../design/community-list-revamp.md).

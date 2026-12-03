@@ -187,6 +187,24 @@ func TestMariaDBInterestKeysetsAndPublicAudienceScopes(t *testing.T) {
 	if fmt.Sprint(ids) != "[ticketmaster:z ticketmaster:a ticketmaster:A]" {
 		t.Fatal("binary interest order", ids)
 	}
+	for _, id := range []string{"z", "A"} {
+		if _, _, err := p.Interests().SetStage(t.Context(), owner.ID, savedDetail(id), interests.StageGoing, "public", true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	filter := url.Values{"limit": {"1"}}
+	going, err := s.OwnByStage(t.Context(), owner.ID, interests.StageGoing, filter)
+	if err != nil || len(going.Items) != 1 || going.Items[0].Event.ID != "ticketmaster:z" || going.NextCursor == nil {
+		t.Fatalf("first filtered page: %+v, %v", going, err)
+	}
+	filter.Set("cursor", *going.NextCursor)
+	going, err = s.OwnByStage(t.Context(), owner.ID, interests.StageGoing, filter)
+	if err != nil || len(going.Items) != 1 || going.Items[0].Event.ID != "ticketmaster:A" || going.NextCursor != nil {
+		t.Fatalf("second filtered page skipped or included the wrong stage: %+v, %v", going, err)
+	}
+	if _, err := s.OwnByStage(t.Context(), owner.ID, interests.StageInterested, filter); err == nil {
+		t.Fatal("cursor crossed stage filters")
+	}
 	for _, subject := range []string{"participant-two", "participant-three"} {
 		a, _ := loginAccount(t, auth, subject)
 		if _, _, err := p.Interests().Set(t.Context(), a.ID, savedDetail("a"), "public"); err != nil {
@@ -226,6 +244,13 @@ func TestMariaDBInterestKeysetsAndPublicAudienceScopes(t *testing.T) {
 	list, err := s.List(t.Context(), owner.ID, true, nil)
 	if err != nil || len(list.Items) != 2 {
 		t.Fatal("private interest in public profile")
+	}
+	if _, _, err := p.Interests().SetStage(t.Context(), owner.ID, savedDetail("a"), interests.StageWent, "private", true); err != nil {
+		t.Fatal(err)
+	}
+	went, err := s.OwnByStage(t.Context(), owner.ID, interests.StageWent, nil)
+	if err != nil || len(went.Items) != 1 || went.Items[0].Event.ID != "ticketmaster:a" || went.Items[0].Visibility != "private" {
+		t.Fatalf("Went filter must include the owner's private choice: %+v, %v", went, err)
 	}
 }
 func TestMariaDBInterestMigrationPreservesSavesAccountsAndSessions(t *testing.T) {

@@ -1455,13 +1455,35 @@
         } }, '', location.href);
         stageReturn(new URL(link.href), { origin: location.href, steps: 1 });
       });
-      window.addEventListener('pageshow', () => {
+      window.addEventListener('pageshow', event => {
+        const filters = document.querySelector('[data-interest-stage-filter]');
+        const stage = filters?.dataset.interestStageFilter ? filters.querySelector('[aria-current="page"]') : null;
+        // Filtered lists reload if the browser restores the old document.
+        // Consume the return handoff on the fresh list.
+        if (stage && event.persisted) return;
+        let returnedToStage = false;
+        if (stage) {
+          try {
+            const pending = JSON.parse(sessionStorage.getItem(returnKey));
+            returnedToStage = pending?.to === location.href && pending.journey?.restoreInterestStage === true;
+            if (returnedToStage) sessionStorage.removeItem(returnKey);
+          } catch { /* History restoration still works without storage. */ }
+        }
         const saved = history.state?.ticketopiaCollection;
-        if (saved?.url !== location.href) return;
+        if (saved?.url !== location.href) {
+          if (returnedToStage) stage.focus();
+          return;
+        }
         requestAnimationFrame(() => {
           scrollTo(0, saved.scroll);
           const links = [...document.querySelectorAll('[data-event-link]:not([tabindex="-1"])')].filter(link => link.dataset.id === saved.focus);
-          (links[saved.linkIndex] || links.find(link => link.matches('.event-link')) || links[0])?.focus({ preventScroll: true });
+          const eventLink = links[saved.linkIndex] || links.find(link => link.matches('.event-link')) || links[0];
+          if (eventLink) {
+            eventLink.focus({ preventScroll: true });
+          } else {
+            // The event can move to another stage while its details are open.
+            stage?.focus();
+          }
         });
       });
     }
@@ -1470,7 +1492,9 @@
     try {
       const pending = JSON.parse(sessionStorage.getItem(returnKey));
       sessionStorage.removeItem(returnKey);
-      if (pending?.from === document.referrer && pending.to === location.href && validJourney(pending.journey)) {
+      const source = pending?.from ? new URL(pending.from) : null;
+      if (source) source.hash = ''; // Browsers omit fragments from the referrer.
+      if (source?.href === document.referrer && pending.to === location.href && validJourney(pending.journey)) {
         writeHistory('replaceState', { ...history.state, ticketopiaReturn: pending.journey }, '', location.href);
       }
     } catch { /* Direct links and unavailable storage use the server return URL. */ }
@@ -1482,7 +1506,23 @@
       const journey = history.state?.ticketopiaReturn;
       if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !validJourney(journey)) return;
       event.preventDefault();
+      const origin = new URL(journey.origin);
+      if (origin.pathname === '/me/interests' && origin.searchParams.has('stage')) {
+        stageReturn(origin, { restoreInterestStage: true });
+      }
       history.go(-journey.steps);
+    });
+    document.addEventListener('submit', event => {
+      const form = event.target;
+      const journey = history.state?.ticketopiaReturn;
+      if (!form.matches('.attendance-form') || !validJourney(journey)) return;
+      const origin = new URL(journey.origin);
+      if (origin.pathname !== '/me/interests' || !origin.searchParams.has('stage')) return;
+      // The native POST redirects to the event, adding a history entry.
+      const target = new URL(form.elements.return_to.value, location.origin);
+      if (target.origin === location.origin && target.pathname === location.pathname) {
+        stageReturn(target, { ...journey, steps: journey.steps + 1 });
+      }
     });
     document.addEventListener('click', event => {
       if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

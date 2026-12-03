@@ -203,6 +203,10 @@ func (r *InterestRepository) List(ctx context.Context, owner string, public bool
 	if public {
 		query += ` AND i.visibility='public'`
 	}
+	if q.Stage != "" {
+		query += ` AND i.stage=?`
+		args = append(args, q.Stage)
+	}
 	if q.Cursor != nil {
 		query += ` AND (i.interested_at<? OR (i.interested_at=? AND i.event_id<?))`
 		args = append(args, q.Cursor.Before.UTC(), q.Cursor.Before.UTC(), q.Cursor.ID)

@@ -218,7 +218,7 @@ func TestInterestAPIPrivacyDefaultsOwnershipAndValidation(t *testing.T) {
 }
 func TestInterestOrdinaryFormsRetainEventAndCollectionContext(t *testing.T) {
 	a, _, repo, browser, _, csrf, id := interestAPI(t)
-	for _, target := range []string{"/?city=Berlin&selected_event=" + id, "/me/interests?limit=1&cursor=abc", "/saved?limit=1", "/events/" + id + "?section=community"} {
+	for _, target := range []string{"/?city=Berlin&selected_event=" + id, "/me/interests?limit=1&cursor=abc", "/me/interests?stage=going&cursor=abc", "/saved?limit=1", "/events/" + id + "?section=community"} {
 		for _, action := range []string{"set", "remove"} {
 			form := url.Values{"csrf_token": {csrf}, "action": {action}, "visibility": {"private"}, "return_to": {target}}
 			w := accountRequest(a, "POST", "/interests/"+id, form.Encode(), browser, "", "", "https://events.example", "application/x-www-form-urlencoded")
@@ -240,6 +240,15 @@ func TestInterestOrdinaryFormsRetainEventAndCollectionContext(t *testing.T) {
 	}
 	if got := safeAuthReturn("/me/interests?cursor=%zz"); got != "/me/interests" {
 		t.Fatal("malformed collection return was not bounded", got)
+	}
+	for _, query := range []string{"stage=other", "stage=going&stage=went", "stage=", "stage=%zz"} {
+		if w := accountRequest(a, "GET", "/me/interests?"+query, "", browser, "", "", "", ""); w.Code != 400 ||
+			!strings.Contains(w.Body.String(), "Show all interests") || strings.Contains(w.Body.String(), ">Try again</a>") {
+			t.Fatalf("invalid private stage filter %q did not offer recovery (status %d)", query, w.Code)
+		}
+	}
+	if w := accountRequest(a, "GET", "/api/v1/me/event-interests?stage=going", "", browser, "", "", "", ""); w.Code != 400 {
+		t.Fatalf("web-only filter affected the API contract: %d", w.Code)
 	}
 	a.authConfig.Enabled = false
 	if w := accountRequest(a, "GET", "/api/v1/events/"+id+"/interest", "", "", "", "", "", ""); w.Code != 503 {
