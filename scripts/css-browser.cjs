@@ -178,10 +178,15 @@ const check = (name, result) => { assert.ok(result, name); report.checks.push(na
     });
     check('All compiled hover rules require a fine, hover-capable pointer: ' + hoveredRules.join(', '), hoveredRules.length === 0);
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    // The fill transitions, so each sample waits for it to land (as actionStyle does).
+    const settledFill = () => page.locator('.search-bar button').evaluate(async node => {
+      await Promise.allSettled(node.getAnimations().map(animation => animation.finished));
+      return getComputedStyle(node).backgroundColor;
+    });
     await page.locator('.search-bar button').hover();
-    const hoverFill = await page.locator('.search-bar button').evaluate(node => getComputedStyle(node).backgroundColor);
+    const hoverFill = await settledFill();
     await page.mouse.move(0, 0);
-    check('Mouse hover changes primary fill', hoverFill !== await page.locator('.search-bar button').evaluate(node => getComputedStyle(node).backgroundColor));
+    check('Mouse hover changes primary fill', hoverFill !== await settledFill());
     // Beside the open desktop preview the selected row hides its own Tickets/Save
     // (DESIGN.md), so compare the preview's controls, where all three appear.
     const preview = page.locator('#event-context');
