@@ -14,7 +14,9 @@ fs.mkdirSync(out, {recursive: true});
   const browser = await (engine === 'webkit' ? webkit : chromium).launch({headless: true, ...(engine === 'chromium' && process.env.CHROMIUM_EXECUTABLE ? {executablePath: process.env.CHROMIUM_EXECUTABLE} : {})});
   try {
     // Exercise draft, focus and disclosure behavior without document-navigation transitions.
-    const owner = await browser.newContext({viewport: {width: 390, height: 844}, hasTouch: true, reducedMotion: 'reduce'});
+    // Its page routes writes, so block the service worker: WebKit sends a controlled
+    // page's requests through it, out of page.route's reach (docs/ui-components.md).
+    const owner = await browser.newContext({viewport: {width: 390, height: 844}, hasTouch: true, reducedMotion: 'reduce', serviceWorkers: 'block'});
     const other = await browser.newContext();
     for (const [context, token] of [[owner, process.env.SAVED_FIXTURE_TOKEN], [other, process.env.SAVED_OTHER_TOKEN]]) {
       await context.addCookies([{name: 'ticketopia_session', value: token, url: base}]);
