@@ -4,13 +4,14 @@
 
 ## Unreleased
 
-### 2026-12-02 — Your plans shortcut
+### 2026-12-03 — Your plans shortcut
 
 - The **Your plans** jump under Tickets and Save is now a flat outlined
   shortcut with a calendar tile and a down arrow, not plain underlined text.
   The heading it lands on shows a static focus ring, since short pages can't
-  scroll it to the top. It shows no plan state, so in-place changes can't make
-  it stale. See [DESIGN.md](../../DESIGN.md#buttons).
+  scroll it to the top. It names your own choice (**Interested**, **Going** or
+  **Went**) and follows confirmed changes without a reload. See
+  [DESIGN.md](../../DESIGN.md#buttons).
 - In the desktop preview, scrolling stays inside the preview: the results list
   beside it no longer moves. Before, it moved for the **Your plans** and
   **Back to event sections** jumps (up to 372px), opening or switching to a

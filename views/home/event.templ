@@ -209,13 +209,18 @@ templ EventPrimaryActions(page EventPage, panel bool) {
 			</p>
 		}
 		if page.Interests.Enabled || page.Saves.Enabled {
-			// A quiet outlined shortcut: the arrow says it moves down the page, and
-			// it stays static so client-side plan changes can never leave it stale.
+			// A quiet outlined shortcut: the arrow says it moves down the page. The
+			// viewer's own choice rides along; interests.js updates it after every
+			// confirmed change, and app.js withholds it with the interest controls.
+			{{ status := planStatus(page.Interests, page.Detail.Item.ID) }}
 			<a class="plans-jump" href="#event-plans" data-event-jump>
 				<span class="plans-jump-tile">
 					@layouts.Icon("calendar-days")
 				</span>
 				<span class="plans-jump-label">Your plans</span>
+				if page.Interests.Enabled {
+					<span class="plans-jump-status" data-plans-status={ page.Detail.Item.ID } hidden?={ status == "" }><span class="sr-only">, </span>{ status }</span>
+				}
 				@layouts.IconClass("arrow-down", "icon plans-jump-arrow")
 			</a>
 		}

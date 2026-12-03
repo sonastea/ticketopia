@@ -1257,6 +1257,18 @@
     current.hash = next.hash;
     return current;
   };
+  // A private write that ends while a section read is in flight can leave that
+  // fragment older than the confirmed state (a plan, save or post). Such a read
+  // is repeated rather than reconciling its controls over the newer ones.
+  // switchSection's own viewer-changed reconcile is not a write.
+  // Counts visibility changes either way: a read that started hidden, or saw the
+  // tab hide or return, is not trusted to show the viewer's private plans.
+  let visibilityChanges = 0;
+  document.addEventListener('visibilitychange', () => { visibilityChanges++; });
+  let sectionWritesEnded = 0;
+  for (const type of ['ticketopia:save-write-end', 'ticketopia:activity-write-end', 'ticketopia:discussion-saved']) {
+    document.addEventListener(type, () => { sectionWritesEnded++; });
+  }
   const switchSection = async (url, next, push = true, recommend = false, confirmation = null, force = false) => {
     const host = sectionHost();
     const region = sectionRegion();
@@ -1268,6 +1280,8 @@
     const saved = !push && !confirmation && history.state?.ticketopiaSection?.url === location.href ? history.state.ticketopiaSection : null;
     request?.abort();
     const turn = ++generation;
+    const writes = sectionWritesEnded;
+    const shownSince = document.hidden ? -1 : visibilityChanges;
     if (!force && push && region.dataset.section === section && !region.dataset.sectionThread && !url.pathname.includes('/discussions') && !region.querySelector('[data-section-retry]') && (!recommend || new URL(location.href).searchParams.get('recommend') === 'true')) {
       region.removeAttribute('aria-busy');
       sectionStatus().textContent = '';
@@ -1299,7 +1313,9 @@
       const response = await fetch(url, { signal: currentRequest.signal, headers, credentials: 'same-origin' });
       if (turn !== generation || !host.isConnected) return;
       if (response.status === 401 || response.redirected) {
-        host.querySelectorAll('[data-same-night]').forEach(note => note.remove());
+        withholdPlans(host);
+        // The session is gone: pending private reads (interest states) are void.
+        document.dispatchEvent(new Event('ticketopia:viewer-changed'));
         for (const form of host.querySelectorAll('[data-save-form], [data-interest-form], [data-discussion-form], [data-recommendation-form]')) {
           const link = document.createElement('a');
           link.href = url.href; link.className = 'text-link'; link.textContent = 'Reload to check your account';
@@ -1310,6 +1326,7 @@
       if (!response.ok || response.redirected || !response.headers.get('Content-Type')?.includes('text/html')) throw new Error('Section unavailable');
       const parsed = new DOMParser().parseFromString(await response.text(), 'text/html');
       if (turn !== generation || !host.isConnected) return;
+      if (writes !== sectionWritesEnded) return switchSection(url, next, push, recommend, confirmation, true);
       const fresh = parsed.body.querySelector(':scope > [data-event-section-region]');
       const metadata = parsed.body.querySelector(':scope > template[data-event-shell-state]');
       const shell = metadata?.content.querySelector('[data-event-shell]');
@@ -1355,6 +1372,7 @@
         writeHistory('pushState', state, '', selectionHistoryURL(next));
       }
       renderedURL = location.href;
+      guardHiddenPlans(host, shownSince);
       window.htmx?.process(host);
       document.dispatchEvent(new Event('ticketopia:section-loaded'));
       message.classList.add('sr-only');
@@ -1431,27 +1449,61 @@
       if (turn === generation) region.removeAttribute('aria-busy');
     }
   };
+  // The viewer's private plans: same-night notes and the Your plans stage. They
+  // are withheld until a fresh read confirms the same viewer. Reports whether
+  // anything was shown.
+  const withholdPlans = root => {
+    const shown = root.querySelector('[data-same-night], [data-plans-status]:not([hidden])') !== null;
+    root.querySelectorAll('[data-same-night]').forEach(note => note.remove());
+    root.querySelectorAll('[data-plans-status]').forEach(status => { status.hidden = true; });
+    return shown;
+  };
+  // Event content can land after the tab hid, or after it hid and came back,
+  // in which time another tab may have switched accounts. Each read records the
+  // hide count when it starts; content whose read spanned a hide has its plans
+  // withheld until a fresh foreground read confirms the viewer.
+  const recheckPlans = () => {
+    const host = sectionHost();
+    if (!host || !sectionRegion()) return;
+    // A hidden tab keeps the flag; the read starts when the tab returns.
+    if (document.hidden) { host.dataset.recheckPlans = ''; return; }
+    delete host.dataset.recheckPlans;
+    withholdPlans(host);
+    const current = new URL(location.href);
+    const sectionURL = host.querySelector('[data-context-thread-url]')?.dataset.contextThreadUrl ||
+      host.querySelector('[data-event-section][aria-current="page"]')?.href;
+    switchSection(workspace && sectionURL ? new URL(sectionURL, current) : current, current, false, false, null, true);
+  };
+  // shownSince is the visibility-change count when a visible read started, or -1.
+  const guardHiddenPlans = (host, shownSince) => {
+    if (!host || (!document.hidden && shownSince === visibilityChanges) || !withholdPlans(host)) return;
+    host.dataset.recheckPlans = '';
+    // Already back in the foreground: re-read now rather than on the next return.
+    if (!document.hidden) setTimeout(recheckPlans);
+  };
+  // An event page rendered in a background tab never saw a hide: treat its
+  // first showing like a return.
+  if (document.hidden) guardHiddenPlans(sectionHost(), -1);
+  // interests.js: a confirmed response spanned a hide. Recheck now, or on return.
+  document.addEventListener('ticketopia:recheck-plans', event => {
+    const host = event.target.closest?.('[data-event-shell]');
+    if (!host) return;
+    host.dataset.recheckPlans = '';
+    if (!document.hidden) setTimeout(recheckPlans);
+  });
   addEventListener('pagehide', event => {
-    if (event.persisted) document.querySelectorAll('[data-same-night]').forEach(note => note.remove());
+    if (event.persisted) withholdPlans(document);
   });
   // A different tab can switch accounts while this document stays alive.
   // Withhold the old plans before showing it again, even if revalidation fails.
   document.addEventListener('visibilitychange', () => {
     const host = sectionHost();
-    const region = sectionRegion();
-    if (!host || !region) return;
+    if (!host || !sectionRegion()) return;
     if (document.hidden) {
-      if (host.querySelector('[data-same-night]')) host.dataset.recheckPlans = '';
-      host.querySelectorAll('[data-same-night]').forEach(note => note.remove());
+      if (withholdPlans(host)) host.dataset.recheckPlans = '';
       return;
     }
-    if (!host.hasAttribute('data-recheck-plans') && !host.querySelector('[data-same-night]')) return;
-    delete host.dataset.recheckPlans;
-    host.querySelectorAll('[data-same-night]').forEach(note => note.remove());
-    const current = new URL(location.href);
-    const sectionURL = host.querySelector('[data-context-thread-url]')?.dataset.contextThreadUrl ||
-      host.querySelector('[data-event-section][aria-current="page"]')?.href;
-    switchSection(workspace && sectionURL ? new URL(sectionURL, current) : current, current, false, false, null, true);
+    if (host.hasAttribute('data-recheck-plans') || host.querySelector('[data-same-night]')) recheckPlans();
   });
   if (!workspace) {
     if (isCollectionPath(location.pathname)) {
@@ -1668,6 +1720,8 @@
     document.addEventListener(type, () => { writesEnded++; invalidatePress(); });
   }
   window.addEventListener('pageshow', event => { if (event.persisted) invalidatePress(); });
+  // A press prefetch began before select records the hide count.
+  document.addEventListener('visibilitychange', () => { if (document.hidden) invalidatePress(); });
   const freshPress = href => pressed?.href === href && performance.now() - pressed.at < 5000;
   const takePressed = url => {
     const claimed = freshPress(url.href) ? pressed : null;
@@ -1838,6 +1892,7 @@
     link.href = url.href;
   };
   const select = async (id, section, push = true, recommend = false, conversation = null, confirmation = null) => {
+    const shownSince = document.hidden ? -1 : visibilityChanges;
     const next = new URL(location.href);
     next.searchParams.set('selected_event', id);
     if (section !== 'overview') next.searchParams.set('section', section);
@@ -1912,6 +1967,7 @@
       renderedURL = location.href;
       markSelection(id);
       context.replaceChildren(fresh);
+      guardHiddenPlans(fresh, shownSince);
       window.htmx?.process(context);
       context.scrollTop = 0;
       const heading = context.querySelector('.context-heading h2');

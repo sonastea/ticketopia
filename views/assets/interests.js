@@ -41,7 +41,13 @@
       target.querySelector('[data-interest-message]').append(document.createTextNode(' '), link);
     }
   };
-  const update = (id, state, csrf) => {
+  // Counts visibility changes either way. A response whose request started
+  // hidden, or saw the tab hide or return (another tab may have switched
+  // accounts meanwhile), must not reveal the viewer's plan by itself.
+  let visibilityChanges = 0;
+  document.addEventListener('visibilitychange', () => { visibilityChanges++; });
+  const shownSince = () => document.hidden ? -1 : visibilityChanges;
+  const update = (id, state, csrf, startedShown = shownSince()) => {
     const visibility = state.visibility || defaultVisibility;
     for (const form of forms(id)) {
       if (csrf) form.elements.csrf_token.value = csrf;
@@ -71,6 +77,18 @@
         button.setAttribute('aria-label', `${text} — ${state.interested ? 'Remove' : 'Mark'} interest for ${form.dataset.eventName}`);
         button.querySelector('span').textContent = text;
       }
+    }
+    // The Your plans shortcut names the confirmed choice, as the server renders it.
+    for (const node of document.querySelectorAll('[data-plans-status]')) {
+      if (node.dataset.plansStatus !== id) continue;
+      const status = state.interested ? ({ going: 'Going', went: 'Went' })[state.stage] || 'Interested' : '';
+      node.replaceChildren(node.querySelector('.sr-only') || '', status);
+      // A response that spanned a hide asks app.js for a fresh foreground read
+      // (now, or on return) instead of revealing the stage itself.
+      const host = node.closest('[data-event-shell]');
+      const spanned = Boolean(host) && (document.hidden || startedShown !== visibilityChanges);
+      if (status && spanned) host.dispatchEvent(new Event('ticketopia:recheck-plans', { bubbles: true }));
+      node.hidden = !status || spanned;
     }
     for (const node of document.querySelectorAll('[data-interest-count]')) {
       if (node.dataset.interestCount !== id) continue;
@@ -110,6 +128,7 @@
     const ids = [...new Set(forms().map(form => form.dataset.interestId))];
     if (!ids.length) return;
     const turn = ++stateTurn;
+    const startedShown = shownSince();
     try {
       for (let offset = 0; offset < ids.length; offset += 100) {
         const params = new URLSearchParams();
@@ -124,7 +143,7 @@
         const data = await response.json();
         if (turn !== stateTurn) return;
         defaultVisibility = data.default_visibility;
-        ids.slice(offset, offset + 100).forEach(id => update(id, data.states[id], data.csrf_token));
+        ids.slice(offset, offset + 100).forEach(id => update(id, data.states[id], data.csrf_token, startedShown));
       }
     } catch (error) {
       if (turn !== stateTurn) return;
@@ -229,6 +248,7 @@
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
     let signIn = false;
+    const startedShown = shownSince();
     try {
       const response = await fetch(form.getAttribute('action'), {
         method: 'POST', body, headers: { Accept: 'application/json' }, signal: controller.signal,
@@ -237,7 +257,7 @@
       signIn = response.status === 401;
       if (!response.ok) throw new Error(data.detail || 'Interest could not be updated. Try again.');
       if (!forms(id).some(item => item.elements.csrf_token.value === csrf)) return;
-      update(data.event_id, data.state);
+      update(data.event_id, data.state, undefined, startedShown);
       document.dispatchEvent(new CustomEvent('ticketopia:activity-mutation', { detail: { id } }));
       clearFeedback();
       announce(data.state.interested ? `Interest saved as ${data.state.visibility}.` : `${form.dataset.eventName}: your interest was removed.`);

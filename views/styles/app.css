@@ -2676,6 +2676,9 @@ html:has(.filter-sheet:modal) {
 .plans-jump {
   --plans-jump-inset: .375rem;
   display: inline-flex;
+  /* With enlarged text the status moves to a new line rather than squeezing
+     "Your plans" down to one letter per line. */
+  flex-wrap: wrap;
   align-items: center;
   gap: .375rem;
   min-block-size: 2.75rem;
@@ -2707,6 +2710,17 @@ html:has(.filter-sheet:modal) {
   transition: background-color 120ms var(--ease-out);
 }
 .plans-jump .icon { flex: none; inline-size: 1.125em; block-size: 1.125em; }
+/* The viewer's own choice, as the participant lists' stage label shows it. */
+.plans-jump-status {
+  flex: none;
+  padding-block: .0625rem;
+  padding-inline: .5rem;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--brand) 10%, transparent);
+  color: var(--brand);
+  font-size: .75rem;
+  font-weight: 650;
+}
 .plans-jump .plans-jump-arrow {
   inline-size: 1em;
   block-size: 1em;
@@ -2735,6 +2749,7 @@ html:has(.filter-sheet:modal) {
 .plans-jump:active .plans-jump-arrow { color: currentColor; }
 @media (forced-colors: active) {
   .plans-jump { border-color: LinkText; color: LinkText; }
+  .plans-jump-status { border: 1px solid currentColor; }
   .plans-jump .plans-jump-arrow { color: inherit; }
 }
 @media (forced-colors: active) and (hover: hover) and (pointer: fine) {

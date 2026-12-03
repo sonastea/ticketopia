@@ -29,6 +29,19 @@ func stageLabel(stage string) string {
 	return ""
 }
 
+// planStatus names the viewer's own choice for the Your plans shortcut
+// (Interested, Going or Went), or "" when there is none to show. interests.js
+// mirrors it after confirmed changes.
+func planStatus(view InterestView, id string) string {
+	if !view.Enabled || !view.SignedIn || view.Error != "" || !view.States[id].Interested {
+		return ""
+	}
+	if l := stageLabel(view.States[id].Stage); l != "" {
+		return l
+	}
+	return "Interested"
+}
+
 func publicStageNote(stage string) string {
 	switch stage {
 	case interests.StageGoing:

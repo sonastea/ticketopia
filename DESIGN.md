@@ -546,11 +546,16 @@ border `brand-active` immediately; hover and release ease over 120ms. Forced
 colours underline at 1px on hover and 2px on press. Nothing moves. A pointer or
 touch jump marks the focused **Your plans** heading with the standard static
 focus ring, fitted to the heading text with .75rem below it, since the heading
-can land mid-screen when the page runs out of scroll. It names no plan state, so
-in-place plan changes cannot leave it stale; **Back to event sections** stays an
-underlined text link. Event-section current text uses weight 750 and inherited
-body leading; its links have their own styles rather than button utility
-classes.
+can land mid-screen when the page runs out of scroll. After the label, the
+signed-in viewer's own choice (**Interested**, **Going** or **Went**) shows in
+the participant lists' stage chip, spoken as "Your plans, Going". It is hidden
+without a choice, follows confirmed Interested changes without a reload (Going
+and Went forms reload the page with it), and is withheld while the tab is
+hidden, and after a read detects an expired session, until a fresh read confirms
+the viewer. With enlarged text the chip wraps below the label. **Back to event
+sections** stays an underlined text link. Event-section current text uses weight
+750 and inherited body leading; its links have their own styles rather than
+button utility classes.
 
 Inside the shared event-actions row, enabled quiet controls use transparent surfaces
 and borders, .5rem label/icon gaps, and .625rem/.75rem block/inline
