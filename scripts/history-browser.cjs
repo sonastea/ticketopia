@@ -14,7 +14,9 @@ const query = city => '/?city=' + city + '&country=DE&start_date=2026-10-08&end_
 (async () => {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_EXECUTABLE });
   try {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+    // Its page routes preview and section reads, so block the service worker
+    // (docs/ui-components.md): requests through it are out of page.route's reach.
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, serviceWorkers: 'block' });
     const page = await context.newPage();
     page.on('pageerror', error => report.consoleErrors.push(error.message));
     const capture = async (name, width, enlarged = false) => {
@@ -67,7 +69,7 @@ const query = city => '/?city=' + city + '&country=DE&start_date=2026-10-08&end_
       });
       if (section) await page.locator('#event-context [data-event-section="community"]').click();
       else await page.locator('.event-link').first().click();
-      await started;
+      await Promise.race([started, new Promise((_, reject) => setTimeout(() => reject(new Error('Held ' + (section ? 'section' : 'preview') + ' read was not intercepted')), 10000))]);
       await page.getByRole('link', { name: 'Load more events' }).click();
       await page.waitForFunction(() => document.querySelectorAll('#event-list > .event-row').length === 6);
       await synced();
