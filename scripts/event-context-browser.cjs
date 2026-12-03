@@ -63,6 +63,29 @@ const check = (name, value) => {assert.ok(value, name); report.checks.push(name)
       }
       await panel.locator('.ticket-link').focus();
       check(name + ': keyboard focus remains visible', await panel.locator('.ticket-link').evaluate(n => getComputedStyle(n).outlineStyle === 'solid'));
+      if (await panel.evaluate(n => n.scrollHeight > n.clientHeight && /(auto|scroll)/.test(getComputedStyle(n).overflowY))) {
+        // A shortcut inside the scrolling preview must not carry the results list with it.
+        // Pointer events go to the view-transition overlay until the preview settles.
+        await page.waitForFunction(() => !document.getAnimations().some(a => a.playState === 'running' &&
+          (a.effect?.pseudoElement?.startsWith('::view-transition') || document.getElementById('event-context').contains(a.effect?.target))));
+        // Reveal it by scrolling only the panel, as a person would, so the click
+        // itself needs no automatic scrolling.
+        await panel.evaluate(p => {
+          const link = p.querySelector('.plans-jump').getBoundingClientRect(), bounds = p.getBoundingClientRect();
+          if (link.bottom > bounds.bottom) p.scrollTop += link.bottom - bounds.bottom + 16;
+        });
+        const documentScroll = await page.evaluate(() => scrollY);
+        // A plain mouse click: locator.click() would scroll the page itself first.
+        const jump = await panel.getByRole('link', {name: 'Your plans', exact: true}).boundingBox();
+        await page.mouse.click(jump.x + jump.width / 2, jump.y + jump.height / 2);
+        check(name + ': the plans shortcut scrolls only the preview', await page.evaluate(() => scrollY) === documentScroll &&
+          await panel.evaluate(p => {
+            const heading = document.getElementById('event-plans');
+            const rect = heading.getBoundingClientRect(), bounds = p.getBoundingClientRect();
+            return heading === document.activeElement && rect.top >= bounds.top && rect.bottom <= bounds.bottom;
+          }));
+        await panel.evaluate(p => { p.scrollTop = 0; });
+      }
       if (out) {
         fs.mkdirSync(out, {recursive: true});
         const file = path.join(out, 'redesign-' + name + '.png');
@@ -511,6 +534,48 @@ const check = (name, value) => {assert.ok(value, name); report.checks.push(name)
       await nativeRecommendations.locator('[data-recommendation-editor] > summary').isVisible() &&
       await nativeRecommendations.locator('[data-recommendation-latest]').isHidden());
     await nativeRecommendations.close();
+
+    // Reveals inside the scrolling desktop preview must leave the results beside it in place.
+    const beside = await browser.newPage({viewport: {width: 1440, height: 900}});
+    beside.on('pageerror', error => report.errors.push(error.message));
+    // The fixture has no conversation route: serve the discussion section with a far-down selected post.
+    await beside.route('**/events/*/discussions/**', async route => {
+      const response = await route.fetch({url: base + '/events/' + new URL(route.request().url()).pathname.split('/')[2] + '?section=discussion'});
+      await route.fulfill({response, body: (await response.text()).replace(/data-(section|context)-thread=""/g, 'data-$1-thread="css-question"')
+        .replace('<div data-section-body>', '<div data-section-body><div style="block-size: 1600px"></div><article class="discussion-post" id="post-css-late">Late reply</article>')});
+    });
+    const besideIdle = () => beside.waitForFunction(() => document.querySelector('#event-context .context-heading') &&
+      !document.querySelector('#event-context[aria-busy], [data-event-section-region][aria-busy]') && !document.getAnimations().some(a => a.playState === 'running'));
+    const stays = async (name, start, act, shown) => {
+      await beside.goto(base + start); await besideIdle();
+      await beside.evaluate(() => scrollTo(0, 200));
+      const documentScroll = await beside.evaluate(() => scrollY);
+      await act(); await besideIdle();
+      check(name, await beside.evaluate(() => scrollY) === documentScroll && await beside.evaluate(selector => {
+        const rect = document.querySelector(selector).getBoundingClientRect(), bounds = document.getElementById('event-context').getBoundingClientRect();
+        return rect.top >= bounds.top && rect.bottom <= bounds.bottom;
+      }, shown));
+    };
+    const selectPost = () => beside.evaluate(() => {
+      history.pushState(null, '', '/?selected_event=ticketmaster%3ACSS_0&section=discussion&selected_thread=css-question&discussion_post=css-late');
+      dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await stays('Preview opening at a selected post scrolls only the preview', '/?selected_event=ticketmaster%3ACSS_1', selectPost, '#post-css-late');
+    await stays('Section switching to a selected post scrolls only the preview', '/?selected_event=ticketmaster%3ACSS_0&section=discussion', selectPost, '#post-css-late');
+    await stays('Revealing section navigation scrolls only the preview', '/?selected_event=ticketmaster%3ACSS_0', async () => {
+      // A section link below the navigation, reached by scrolling the preview.
+      await beside.evaluate(() => {
+        const preview = document.getElementById('event-context');
+        const link = Object.assign(document.createElement('a'), {href: '/events/ticketmaster:CSS_0?section=discussion', textContent: 'Low section link'});
+        link.dataset.panelLink = ''; link.style.display = 'block'; link.style.blockSize = '44px';
+        preview.querySelector('[data-section-body]').append(Object.assign(document.createElement('div'), {style: 'block-size: 1200px'}), link);
+        preview.scrollTop = preview.scrollHeight;
+      });
+      const box = await beside.getByText('Low section link').boundingBox();
+      await beside.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await beside.locator('#event-context [data-section="discussion"]').waitFor();
+    }, '#event-context .event-section-nav');
+    await beside.close();
 
     check('No browser runtime errors', !report.errors.length);
     if (out) fs.writeFileSync(path.join(out, 'event-discovery-checks.json'), JSON.stringify(report, null, 2));

@@ -11,6 +11,13 @@
   The heading it lands on shows a static focus ring, since short pages can't
   scroll it to the top. It shows no plan state, so in-place changes can't make
   it stale. See [DESIGN.md](../../DESIGN.md#buttons).
+- In the desktop preview, scrolling stays inside the preview: the results list
+  beside it no longer moves. Before, it moved for the **Your plans** and
+  **Back to event sections** jumps (up to 372px), opening or switching to a
+  linked post, revealing section links, and opening a reply box or more
+  replies. `scripts/preview-scroll-properties.cjs` checks this with seeded
+  random viewports, scroll positions and controls (see
+  [UI components](../ui-components.md)).
 
 ### 2026-12-02 — Filter your event interests by stage
 

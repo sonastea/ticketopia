@@ -1095,6 +1095,17 @@
     const top = sticks(header) ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
     if (rect.top < top || rect.bottom > innerHeight) target.scrollIntoView({ block: 'center' });
   };
+  // Inside the scrolling desktop preview, move only the panel. scrollIntoView
+  // would also scroll the document, carrying the results beside it along.
+  const scrollWithin = (target, block) => {
+    const panel = target.closest('#event-context');
+    if (!panel || panel.scrollHeight <= panel.clientHeight || !/(auto|scroll)/.test(getComputedStyle(panel).overflowY)) return target.scrollIntoView({ block });
+    const rect = target.getBoundingClientRect(), bounds = panel.getBoundingClientRect();
+    const top = rect.top - bounds.top - (parseFloat(getComputedStyle(target).scrollMarginBlockStart) || 0);
+    if (block === 'center') panel.scrollTop += rect.top - bounds.top - (bounds.height - rect.height) / 2;
+    else if (block === 'start' || top < 0) panel.scrollTop += top;
+    else if (rect.bottom > bounds.bottom) panel.scrollTop += rect.bottom - bounds.bottom;
+  };
   let restoringSectionFocus = false;
   document.addEventListener('focusin', event => {
     if (!restoringSectionFocus) requestAnimationFrame(() => revealEventFocus(event.target));
@@ -1230,7 +1241,7 @@
     // A reading shortcut should not add a step to section or results history.
     event.preventDefault();
     target.focus({ preventScroll: true });
-    target.scrollIntoView({ block: 'start' });
+    scrollWithin(target, 'start');
     revealEventFocus(target);
   });
   const selectionParams = ['selected_event', 'section', 'recommend', 'selected_thread', 'reply_to', 'discussion_cursor', 'discussion_post', 'discussion_from'];
@@ -1389,7 +1400,7 @@
           const post = region.querySelector(url.hash);
           post.tabIndex = -1;
           post.focus({ preventScroll: true });
-          post.scrollIntoView({ block: 'center' });
+          scrollWithin(post, 'center');
         } else {
           // Persistent links usually keep focus themselves, but WebKit leaves
           // focus on the nearest focusable container (the scrollable panel) or
@@ -1400,7 +1411,7 @@
           const nav = host.querySelector('.event-section-nav');
           const rect = nav.getBoundingClientRect();
           const bounds = panel && matchMedia('(min-width: 62rem)').matches ? document.getElementById('event-context').getBoundingClientRect() : { top: 0, bottom: innerHeight };
-          if (rect.bottom < bounds.top || rect.top > bounds.bottom) nav.scrollIntoView({ block: 'nearest' });
+          if (rect.bottom < bounds.top || rect.top > bounds.bottom) scrollWithin(nav, 'nearest');
           if (push) revealEventFocus(document.activeElement);
         }
         if (retryHadFocus && document.activeElement === message) {
@@ -1934,7 +1945,7 @@
         const post = context.querySelector(conversation.hash);
         post.tabIndex = -1;
         post.focus({ preventScroll: true });
-        post.scrollIntoView({ block: 'center' });
+        scrollWithin(post, 'center');
       } else if (recommend) openRecommendation(context);
       // A chosen event takes focus on every layout so screen readers land on what
       // was selected; history restores keep focus where the browser left it.

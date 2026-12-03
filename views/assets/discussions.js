@@ -28,6 +28,30 @@
     const timer = setTimeout(() => { button.dataset.pending = ''; }, 300);
     return () => { clearTimeout(timer); delete button.dataset.pending; };
   };
+  // On desktop Discover the event preview scrolls on its own beside the
+  // results. Moving within it must scroll only the panel: native focus
+  // scrolling also moves the document whenever the panel can't center the
+  // target. The event page and phones keep normal document scrolling.
+  const panelScroller = element => {
+    const context = element?.closest('#event-context');
+    return context && context.scrollHeight > context.clientHeight && getComputedStyle(context).overflowY === 'auto' ? context : null;
+  };
+  const scrollBlock = (element, delta) => {
+    const context = panelScroller(element);
+    if (context) context.scrollTop += delta;
+    else window.scrollBy(0, delta);
+  };
+  const focusInView = element => {
+    if (!element) return;
+    const context = panelScroller(element);
+    if (!context) { element.focus(); return; }
+    element.focus({preventScroll: true});
+    const rect = element.getBoundingClientRect();
+    const frame = context.getBoundingClientRect();
+    const top = Math.max(frame.top, 0), bottom = Math.min(frame.bottom, innerHeight);
+    const delta = rect.top < top ? rect.top - top : rect.bottom > bottom ? Math.min(rect.bottom - bottom, rect.top - top) : 0;
+    if (delta) context.scrollTop += delta;
+  };
   const uncertain = 'This post may already be published. Your draft and reply target are kept. Retry this unchanged draft to confirm it without posting twice.';
   function load(key) {
     if (memory.has(key)) return memory.get(key);
@@ -299,9 +323,7 @@
       const last = end - rect.top <= bottom - top ? end : rect.bottom;
       const delta = rect.top < top ? rect.top - top : last > bottom ? last - bottom : 0;
       if (!delta) return;
-      const context = form.closest('#event-context');
-      if (context && context.scrollHeight > context.clientHeight && getComputedStyle(context).overflowY === 'auto') context.scrollTop += delta;
-      else window.scrollBy(0, delta);
+      scrollBlock(form, delta);
     });
   }
   window.visualViewport?.addEventListener('resize', keepComposerVisible);
@@ -506,7 +528,7 @@
       if (region.hidden) return;
       if (motionOK()) region.animate({opacity: [0, 1]}, {duration: 160, easing: easing('out')});
       // An empty conversation opens straight into its reply box.
-      if (startWriting && count === 0) region.querySelector('[data-inline-composer] textarea')?.focus();
+      if (startWriting && count === 0) focusInView(region.querySelector('[data-inline-composer] textarea'));
     } catch (_) {
       if (!region.isConnected || inlineTurns.get(region) !== turn) return;
       inlineFailure(region, src);
@@ -530,7 +552,7 @@
       if (!region.isConnected || composerTurns.get(region) !== turn || !current || inlinePending(region)) return;
       current.replaceWith(fresh.querySelector('[data-inline-composer]'));
       restore();
-      if (!region.hidden) region.querySelector('[data-inline-composer] textarea, [data-inline-composer] a:not([data-inline-top])')?.focus();
+      if (!region.hidden) focusInView(region.querySelector('[data-inline-composer] textarea, [data-inline-composer] a:not([data-inline-top])'));
     } catch (_) {
       if (region.isConnected && composerTurns.get(region) === turn) inlineStatus(region).textContent = 'That reply box couldn’t open. Try again.';
     }
@@ -546,7 +568,7 @@
       region.hidden = !open;
       if (!open) { region.querySelectorAll('[data-discussion-draft]').forEach(save); return; }
       if (!region.dataset.loaded) openInline(region, toggle.dataset.repliesSrc, true);
-      else if (Number(region.querySelector('[data-reply-count]')?.dataset.replyCount) === 0) region.querySelector('[data-inline-composer] textarea')?.focus();
+      else if (Number(region.querySelector('[data-reply-count]')?.dataset.replyCount) === 0) focusInView(region.querySelector('[data-inline-composer] textarea'));
       return;
     }
     const region = event.target.closest('[data-inline-replies]');
@@ -568,7 +590,7 @@
         const next = fresh.querySelector('[data-inline-more]');
         if (next) more.replaceWith(next); else more.remove();
         status.textContent = added.length === 1 ? '1 more reply shown.' : `${added.length} more replies shown.`;
-        if (added[0]) { added[0].tabIndex = -1; added[0].focus(); }
+        if (added[0]) { added[0].tabIndex = -1; focusInView(added[0]); }
       } catch (_) {
         if (more.isConnected) more.textContent = 'Couldn’t load more replies. Try again';
         status.textContent = 'More replies couldn’t load.';
@@ -626,7 +648,8 @@
       if (action === 'helpful' || action === 'unhelpful') acknowledge(focus, action);
       if (action === 'create' || action === 'edit') arrive(target);
       if (focus.matches('article')) focus.tabIndex = -1;
-      focus.focus({preventScroll: action !== 'create'});
+      if (action === 'create') focusInView(focus);
+      else focus.focus({preventScroll: true});
     } catch (_) {
       if (region.isConnected && inlineTurns.get(region) === turn) status.textContent = 'Your change was saved, but the conversation couldn’t refresh. Reopen it to see the latest.';
     }

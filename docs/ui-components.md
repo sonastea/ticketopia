@@ -324,6 +324,16 @@ time-based animations to land, and a target-size finding caused by the fixed
 bottom navigation or sticky header at the scan's scroll position is re-checked
 with the target scrolled clear and dropped only if it then passes. Journeys that use `page.route` for navigations block the
 service worker (`serviceWorkers: 'block'`), which otherwise answers them first.
+
+With `go run ./scripts/css-preview` running, use
+`PLAYWRIGHT_MODULE=/path/to/playwright node scripts/preview-scroll-properties.cjs`
+to check desktop preview scroll isolation, jump landing, and repeated jumps.
+Set `PROPERTY_SEED` to replay a run and `PROPERTY_RUNS` to change the number of
+generated cases (default 25, plus boundary cases). The script uses `CSS_BASE_URL`
+(default `http://127.0.0.1:18088`), `BROWSER_ENGINE` (default Chromium), and
+optional `CHROMIUM_EXECUTABLE`. On failure, its JSON summary includes the
+reduced case, the control, and the measured scroll deltas.
+
 For real account writes and collection return continuity, use the isolated MariaDB
 browser harnesses in [saved events](saved-events.md#verification),
 [discussions](event-discussions.md#verification), [interest](event-interest.md),
