@@ -69,6 +69,38 @@ or production database. Browser reviews and emulator checks have additional
 opt-in variables documented in the corresponding feature guides. Report skipped
 checks explicitly; a passing default suite is not evidence they ran.
 
+### Browser suites
+
+`make browser-check` runs the browser suites together, in Chromium and WebKit
+where a suite supports both. Run it before committing UI, script or template
+changes. It needs `PLAYWRIGHT_MODULE` (a Playwright 1.65.1 install, as the
+feature guides use), Docker, and, for the MariaDB journeys, the local MariaDB above.
+
+- **Chromium runs on this host**, as the suites were written and validated, with
+  Playwright's full Chrome for Testing unless `CHROMIUM_EXECUTABLE` is set.
+- **WebKit runs in Playwright's Linux image** (`scripts/browser-check/Dockerfile`):
+  Playwright's macOS WebKit delivers pointer input at wrong coordinates, so its
+  clicks and hovers time out. Pages load from `http://127.0.0.1:PORT` inside the
+  container, a secure context as on the host, so Share, the clipboard and the
+  service worker behave the same. For a WebKit journey, the Go harness's `node`
+  is `scripts/browser-check/shim/node`, which runs the script in the image and
+  forwards the harness's ports.
+- The `css-preview` fixture suites (`css-browser`, `event-context-browser`,
+  `preview-scroll-properties`) use `go run ./scripts/css-preview`, started unless
+  one is already on `:18088`. MariaDB journeys run through their Go harnesses;
+  most are Chromium-only by design.
+- `BROWSER_CHECK_SUITES=fixture` or `mariadb` picks a half;
+  `BROWSER_CHECK_ENGINES=chromium` one engine; `BROWSER_CHECK_ONLY=<regex>`
+  matching suite names; `PROPERTY_SEED` the property seed. Logs are in
+  `.local/browser-check/<suite>.log`; it exits non-zero on any failure.
+
+A journey that routes requests must block the service worker
+(`serviceWorkers: 'block'`): WebKit sends a controlled page's requests through
+it, out of `page.route`'s reach. Live timing scripts (`live-replies-browser`,
+`live-activity-latency-browser`) are measurements, not checks, and stay separate.
+Several Chromium journeys behave differently in Linux Chrome than on macOS, even
+with overlay scrollbars, which is why Chromium stays on the host for now.
+
 ## Signed-in manual review server
 
 For manual or agent-driven review of signed-in screens (phone widths, enlarged

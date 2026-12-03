@@ -1,4 +1,4 @@
-.PHONY: help check migrate db-setup ses-setup local-setup local-test-accounts local-test-accounts-clean review-server review-mcp review-mcp-config review-clean load-test simulate-users live-replies live-replies-benchmark benchmark backup-verify
+.PHONY: help check browser-check migrate db-setup ses-setup local-setup local-test-accounts local-test-accounts-clean review-server review-mcp review-mcp-config review-clean load-test simulate-users live-replies live-replies-benchmark benchmark backup-verify
 
 REVIEW_SERVER_ADDR ?= 127.0.0.1:8090
 scenario ?= baseline
@@ -11,6 +11,9 @@ rate ?= 1
 help:
 	@printf '%s\n' \
 		'make check     Build assets and run Go race tests/vet in Docker.' \
+		'make browser-check Run the browser suites in Chromium and WebKit (Playwright in Docker): the css-preview' \
+		'                   fixtures, then the MariaDB journeys. Add BROWSER_CHECK_SUITES=fixture|mariadb,' \
+		'                   BROWSER_CHECK_ENGINES=chromium|webkit. Logs: .local/browser-check/.' \
 		'make migrate   Apply schema migrations to the configured database only.' \
 		'make db-setup  Prepare local MariaDB, apply migrations and grants, and verify runtime access.' \
 		'make ses-setup Start local SES emulation in MiniStack and seed the test sender.' \
@@ -39,6 +42,10 @@ help:
 check:
 	@docker buildx build --target validate \
 		--build-arg "VALIDATION_RUN=$$(date +%s)-$$$$" .
+
+# Local only: the browser suites, run in Playwright's Linux image (see the script).
+browser-check:
+	@bash scripts/browser-check/run.sh
 
 # Use existing environment/.env database settings; no container or user setup.
 migrate:

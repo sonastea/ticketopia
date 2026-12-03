@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Stands in for `node <script>` when a Go browser-review test starts its
+# journey (internal/persistence): runs the script in the browser-check image
+# against the test's host servers, forwarded onto the container's loopback.
+# Only the environment the script reads is passed; host-only paths are not.
+set -euo pipefail
+script=$1
+shift
+: "${BROWSER_CHECK_IMAGE:?run through scripts/browser-check/run.sh}"
+repo=$(cd "$(dirname "$0")/../../.." && pwd)
+
+envs=()
+ports=()
+for name in $(grep -ohE 'process\.env\.[A-Z][A-Z0-9_]*' "$script" | sort -u | cut -d. -f3); do
+  case $name in
+  # The image's full Chrome; every journey uses it for Chromium only.
+  CHROMIUM_EXECUTABLE) envs+=(-e CHROMIUM_EXECUTABLE=/opt/browser-check/chrome) && continue ;;
+  PLAYWRIGHT_MODULE | CHROME_PATH | CSS_BROWSER_EXECUTABLE | AXE_SCRIPT) continue ;;
+  esac
+  [ -n "${!name+set}" ] || continue # bash 3.2 (macOS) has no [[ -v ]]
+  envs+=(-e "$name")
+  if [[ ${!name} =~ ^http://(127\.0\.0\.1|localhost):([0-9]+) ]]; then ports+=("${BASH_REMATCH[2]}"); fi
+done
+
+exec docker run --rm --label ticketopia.browser-check --ipc=host \
+  --add-host=host.docker.internal:host-gateway \
+  -v "$repo:$repo:ro" --tmpfs "$repo/.impeccable/review" -w "$repo" \
+  ${envs[@]+"${envs[@]}"} "$BROWSER_CHECK_IMAGE" \
+  bash -c 'node /opt/browser-check/forward.js "$@" & sleep 1; exec node "$0"' "$script" ${ports[@]+"${ports[@]}"}
